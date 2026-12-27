@@ -6,9 +6,9 @@ namespace Northlight {
 sealed partial class Plaza {
     // Each ribbon has a lit and a shadow bevel. Only a few radial
     // fractures survive beyond the broken central patch.
-    static Mesh LensPanes(){
+    static Mesh LensPanes(int seed=7419){
         var v=new List<Vector3>();var uv=new List<Vector2>();var ids=new List<int>();
-        var rng=new System.Random(7419);
+        var rng=new System.Random(seed);
         float R()=>(float)rng.NextDouble();
         void Cut(Vector3 a,Vector3 b,float width,float opacity){
             Vector3 n=Vector3.Cross(b-a,Vector3.forward).normalized*width;
@@ -50,19 +50,30 @@ sealed partial class Plaza {
         var mesh=new Mesh{name="Impact fracture bevels"};
         mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.SetTriangles(ids,0);return mesh;
     }
+    Transform secondPane;
+    Material secondGlass;
+    void SecondFracture(float age,float remaining){
+        secondPane.gameObject.SetActive(true);
+        float h=NoelHeight(.31f);
+        secondPane.localScale=Vector3.one*h*1.58f;
+        secondPane.localPosition=new Vector3(-.162f*cam.aspect*h,.023f*h,.309f);
+        secondPane.localRotation=Quaternion.Euler(0,0,-28);
+        secondGlass.SetFloat("_Strike",age);
+        secondGlass.SetColor("_Tint",Tint(Color.white,EaseFx(0,.39f,remaining)));
+    }
     void LensImpact(float sec,float end,bool face){
         bool live=sec>=0&&sec<end;
         window.gameObject.SetActive(live);if(!live)return;
         float h=NoelHeight(.31f);
         window.localScale=Vector3.one*h*(face?1.76f:1.91f);
-        float isolate=EaseFx(end-.03f,end-.48f,sec);
+        float isolate=face?1:EaseFx(end-.03f,end-.48f,sec);
         if(isolate>.6f)cam.cullingMask=1<<8;
         backdrop.SetFloat("_GlassOnly",isolate);
         window.localPosition=face?new Vector3((hitPrint.x-.5f)*cam.aspect*h,(hitPrint.y-.5f)*h,.31f):
             new Vector3(h*.079f*cam.aspect,h*.106f,.31f);
         glass.SetFloat("_Strike",sec);
         glass.SetFloat("_Face",face?1:0);
-        glass.SetColor("_Tint",Tint(Color.white,EaseFx(end,end-.39f,sec)));
+        glass.SetColor("_Tint",Tint(Color.white,face?1:EaseFx(end,end-.39f,sec)));
     }
 
     Transform horseshoe;
@@ -101,13 +112,14 @@ sealed partial class Plaza {
         float t=WinterAct.Get(36).Local(now-magnetAt);
         bool live=t>=0&&t<1.53f;
         horseshoe.gameObject.SetActive(live);if(!live)return;
-        float enter=EaseFx(0,.34f,t),kick=EaseFx(.97f,1.49f,t),buzz=EaseFx(.16f,.45f,t)*EaseFx(1.07f,.985f,t);
-        Vector3 c=new Vector3(.14f*Sin(t*8)+.36f*buzz*Sin((t-.22f)*9.2f),2.59f+2.4f*(1-enter)+3*kick+.041f*Sin(45*t)*buzz,1.53f);
+        float enter=EaseFx(0,.34f,t),kick=EaseFx(1.18f,1.49f,t),buzz=EaseFx(.09f,.249f,t)*EaseFx(1.28f,1.146f,t);
+        float shove=Nicholas.MagnetThrow(t);
+        Vector3 c=new Vector3(.53f*Nicholas.MagnetSwing(t),2.78f+2.4f*(1-enter)+3*kick+.18f*shove+.041f*Sin(45*t)*buzz,1.44f+.83f*shove);
         horseshoe.SetPositionAndRotation(c,Quaternion.Euler(8,14*Sin(7*t),-28*(1-enter)+13*Sin(17*t)*buzz+165*kick));
         horseshoe.localScale=Vector3.one*1.22f;
         foreach(var item in stock){
             if(item.kind!=1&&item.kind!=2)continue;
-            float pull=GateAt(t,.11f,.67f,.96f,1.51f);
+            float pull=GateAt(t,.11f,.53f,1.165f,1.507f);
             var sidePoint=horseshoe.TransformPoint(new Vector3(.46f*Sign(item.Position.x),-.72f,0));
             item.model.position=Vector3.Lerp(item.Position,sidePoint,pull);
             item.model.Rotate(0,0,360*pull);

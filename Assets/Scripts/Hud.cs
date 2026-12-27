@@ -81,10 +81,15 @@ sealed class Hud {
         }
         GUI.color=color;GUI.Label(r,label,style);GUI.color=Color.white;
     }
-    public static Vector2 Seat(int i,bool wide,float t){
+    public static Vector2 Seat(int i,bool wide,float t,Visitor actor){
         float x=i==0?.166f:i==1?.834f:.166f;
         float y=(i==0?542:i==1?579:1050)+8*Sin(t*2.36f+i*2.2f);
         if(wide){x=i==0?.208f:i==1?.792f:.316f;y=i==0?710:i==1?523:348;}
+        // Leave the mid-air lanes clear during a pull or a full-square lift.
+        if(!wide&&((actor.type=="gift"&&actor.effect<2)||(actor.type=="chat"&&actor.effect==36))){
+            y=1340+6*Sin(2*t);
+            x=i==1?.847f:.153f;
+        }
         return new Vector2(x,y/1920);
     }
     void VisitorBadge(Visitor v,int i){
@@ -94,7 +99,7 @@ sealed class Hud {
         if(v.type=="like"&&Award!=null&&Award.tier!=2&&v.name==Award.name&&v.start<=clock-Age+.01f)
             alpha*=1-SmoothStep(0,1,(Age-.57f)/.18f);
         if(alpha<.002f)return;
-        Vector2 seat=Seat(i,land,clock);
+        Vector2 seat=Seat(i,land,clock,v);
         float x=seat.x*w,y=seat.y*1920-28*(1-alpha);
         
         float f=(land?1.16f:1)*(.87f+.13f*alpha+.096f*Sin(age*16)*Exp(-age*6));

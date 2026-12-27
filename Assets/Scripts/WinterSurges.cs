@@ -138,37 +138,79 @@ sealed partial class Plaza {
         ClingingSnow(t-1.32f,santa,.93f);
         snowBatch.Submit();
     }
-    // Six smoothly shaded, folded icosahedra per kernel. Sharing vertices
-    // across each lobe keeps the entire pour and bank in a single batch.
-    static Mesh Kernel(){
-        var point=new Vector3[72];
-        var normal=new Vector3[72];
-        var color=new Color32[72];
-        var index=new int[360];
-        int next=0;
-        for(int k=0;k<6;k++){
-            int start=k*12;
-            float y=k==0?0:k==5?.86f:k==4?-.72f:.13f;
-            Vector3 p=k==0?Vector3.zero:(RadFx(k*2.095f)*Sqrt(1-y*y)+Vector3.up*y)*.48f;
-            float r=k==0?.61f:.48f+.15f*SeedFx(k+273);
-            var tint=k==0?new Color(.87f,.457f,.106f):Color.Lerp(
-                new Color(1,.863f,.49f),new Color(1,.996f,.91f),SeedFx(k+35));
-            for(int i=0;i<12;i++){
-                float h=i==0?1:i==11?-1:i<=5?.447214f:-.447214f;
-                var n=RadFx(PI*.4f*(i+(i>5?.5f:0))+k)*Sqrt(1-h*h)+Vector3.up*h;
-                normal[start+i]=n;
-                point[start+i]=p+n*(r*(1+.145f*Signed(i+29*k)));
-                color[start+i]=tint;
-            }
-            void Face(int a,int b,int c){
-                index[next++]=start+a;index[next++]=start+b;index[next++]=start+c;
-            }
-            for(int i=0;i<5;i++){
-                int a=i+1,b=(i+1)%5+1;
-                Face(0,b,a);Face(a,b,a+5);Face(a+5,b,b+5);Face(11,a+5,b+5);
-            }
+    // From the toasted hull at the split, over the puckered lip, then
+    // underneath the flake. The rim is a single folded skin, with deep
+    // creases where the expanding wings meet. Only built once per shape.
+    static Mesh Kernel(int variant){
+        // Uneven radial profiles for a butterfly, split fan, two broad wings
+        // and a tight curl. Each negative sample tucks the rim into the core.
+        float[] profile;
+        Vector3 shape;
+        switch(variant){
+        case 0:
+            profile=new[]{1.13f,.95f,.48f,-.2f,.65f,.88f,.75f,-.16f,.57f,1f,.84f,.26f,-.1f,.73f,.8f};
+            shape=new Vector3(1.12f,.93f,1.02f); break;
+        case 1:
+            profile=new[]{.3f,-.46f,.94f,1.08f,.57f,.82f,-.1f,.96f,.84f,.16f,-.36f,.75f,1.1f,.65f,.49f};
+            shape=new Vector3(.87f,.97f,1.18f); break;
+        case 2:
+            profile=new[]{1.12f,.78f,.99f,.24f,-.29f,.22f,.75f,.92f,.63f,1.16f,.57f,-.23f,.17f,.86f,.72f};
+            shape=new Vector3(1.19f,.86f,.92f); break;
+        default:
+            profile=new[]{.3f,.61f,-.27f,.73f,.97f,.44f,.96f,.81f,.72f,-.21f,.35f,.65f,.98f,.53f,.95f};
+            shape=new Vector3(.98f,1.18f,.89f); break;
         }
-        return new Mesh{name="Butterfly popcorn",vertices=point,normals=normal,colors32=color,triangles=index};
+        int n=profile.Length,bottom=4*n+1;
+        var point=new Vector3[bottom+1];
+        var color=new Color32[point.Length];
+        var index=new int[n*8*3];
+        var ivory=new Color(.995f,.989f,.927f);
+        var cream=new Color(.978f,.899f,.647f);
+        var toast=new Color(.78f,.38f,.078f);
+        var hull=new Color(.361f,.134f,.028f);
+        var pit=RadFx(2.21f*variant)*.097f;
+        point[0]=pit+Vector3.up*.132f;
+        color[0]=hull;
+        point[bottom]=Vector3.Scale(shape,-pit-Vector3.up*.783f);
+        color[bottom]=variant==1?toast:cream;
+        int next=0;
+        void Face(int a,int b,int c){
+            index[next++]=a;index[next++]=b;index[next++]=c;
+        }
+        for(int i=0;i<n;i++){
+            int seed=173*variant+23*i;
+            float a=(i+.146f*Signed(seed+28))*(2*PI/n);
+            float wing=profile[i],fold=Clamp01(-wing*4);
+            float curl=.185f*Signed(seed+63)+.24f*Sin(2*a+variant);
+            float skew=.135f*Sin(3*a+variant);
+            var dir=RadFx(a);
+            int j=1+i,k=1+(i+1)%n;
+            void Vertex(int ring,Vector3 p,Color tint){
+                int v=j+n*ring;
+                point[v]=Vector3.Scale(shape,p);color[v]=tint;
+            }
+            // Dark pocket, raised lip, torn edge and pleated underside.
+            float inner=.239f+.063f*Signed(seed+14);
+            Vertex(0,pit+dir*inner+Vector3.up*(.341f+.23f*curl-.139f*fold),
+                Color.Lerp(toast,cream,.72f*SeedFx(seed+6)));
+            Vertex(1,pit*.46f+RadFx(a+skew)*(.414f+.23f*wing-.087f*curl)
+                +Vector3.up*(.61f+curl+.16f*wing-.24f*fold),
+                Color.Lerp(ivory,cream,.8f*fold+.21f*SeedFx(seed+11)));
+            Vertex(2,dir*(.62f+.53f*wing)+Vector3.up*(.038f+.87f*curl+.15f*Signed(seed+7)),
+                Color.Lerp(ivory,cream,.75f*fold+.21f*SeedFx(seed+34)));
+            Vertex(3,RadFx(a-skew)*(.531f+.285f*wing)-Vector3.up*(.444f+.15f*wing-.17f*curl+.105f*Signed(seed)),
+                Color.Lerp(ivory,fold>0?toast:cream,.24f+.51f*fold));
+            Face(0,k,j);
+            for(int row=0;row<3;row++){
+                int first=j+row*n,second=k+row*n;
+                Face(first,second,first+n);
+                Face(second,second+n,first+n);
+            }
+            Face(j+n*3,k+n*3,bottom);
+        }
+        var grain=new Mesh{name="Butterfly popcorn "+variant,vertices=point,colors32=color,triangles=index};
+        grain.RecalculateNormals();
+        return grain;
     }
     static void Marquee(NoelCraft m){
         // Raised enamel cartouche with rolled gold rail and tubular POP type.
@@ -217,7 +259,10 @@ sealed partial class Plaza {
         cartonShade=GagShadow("Popcorn shadow",winterRoots[4]);
         var butter=Matter(3);
         cornBase=Show("Packed popcorn",PackedCorn(),butter,winterRoots[4]);
-        cornBatch=new Scatter("Hot buttered popcorn",winterRoots[4],Kernel(),butter,scatterShade,1620);
+        // Consecutive release IDs partition the same 1,620 slots evenly.
+        // A grain stays in its original batch for its whole trajectory.
+        for(int i=0;i<cornBatch.Length;i++)
+            cornBatch[i]=new Scatter("Butterfly popcorn "+i,winterRoots[4],Kernel(i),butter,scatterShade,405);
         LoadTub();
     }
 
@@ -240,7 +285,7 @@ sealed partial class Plaza {
             var start=RadFx(2.39996f*j)*(.262f*r)+Vector3.up*(.213f+.083f*(1-r*r)+.014f*Signed(j+9));
             float loose=Max(0,t-.302f-.047f*SeedFx(300+j));
             var p=carton.TransformPoint(start)-Vector3.up*(loose*(2+34*loose));
-            cornBatch.Add(p,size*(1-StepAt(loose,.027f,.072f)),13*j+loose*552,j);
+            cornBatch[j&3].Add(p,size*(1-StepAt(loose,.027f,.072f)),13*j+loose*552,j);
         }
 
         float fill=Clamp01((t-.53f)/.63f);
@@ -259,7 +304,7 @@ sealed partial class Plaza {
         }
         CornPour(t,santa.HatTop,height,spread);
         if(t>1.54f)CornBreakout(t,santa.Face);
-        cornBatch.Submit();
+        foreach(var batch in cornBatch)batch.Submit();
     }
     struct CornFlight {
         public Vector3 start,lateral,kick;
@@ -330,7 +375,7 @@ sealed partial class Plaza {
                 }
             }
             float fade=1-StepAt(age,.273f,grainLife);
-            cornBatch.Add(p,size*fade,age*grain.spin,j);
+            cornBatch[j&3].Add(p,size*fade,age*grain.spin,j);
         }
     }
     void CornBank(float t,float height,float spread){
@@ -357,7 +402,7 @@ sealed partial class Plaza {
             float y=Max(.23f*size,h+.043f*Signed(j+411)+.037f*slide);
             var p=new Vector3(heapX*d*Cos(a),y,heapZ*d*Sin(a)-.236f);
             p.y+=size*.53f+(.024f+.042f*q)*pouring*Abs(slide);
-            cornBatch.Add(p,size*born,j+growth*232+slide*71,j);
+            cornBatch[j&3].Add(p,size*born,j+growth*232+slide*71,j);
         }
     }
     void CornBreakout(float t,Vector3 face){
@@ -377,7 +422,7 @@ sealed partial class Plaza {
             }
             float clear=StepAt(((Vector2)(p-face)).sqrMagnitude,.023f,.076f);
             float size=(.059f+.047f*SeedFx(591+j))*clear*(1-StepAt(t,1.817f,1.968f));
-            cornBatch.Add(p,size,age*803,j);
+            cornBatch[j&3].Add(p,size,age*803,j);
         }
     }
 }

@@ -8,6 +8,13 @@ using UnityEngine.SceneManagement;
 class NorthArt : AssetPostprocessor {
     public override uint GetVersion() => 4;
     void OnPreprocessModel() {
+        if(assetPath.EndsWith("/PolarCub.fbx")||assetPath.EndsWith("/Emperor.fbx")){
+            var creature=(ModelImporter)assetImporter;
+            creature.animationType=ModelImporterAnimationType.Generic;
+            creature.optimizeGameObjects=false;creature.importAnimation=false;
+            creature.materialImportMode=ModelImporterMaterialImportMode.None;
+            return;
+        }
         if(assetPath.EndsWith("GiftBox.fbx")||assetPath.EndsWith("Reindeer.fbx")){
             var animal=(ModelImporter)assetImporter;animal.isReadable=true;animal.importAnimation=false;animal.materialImportMode=ModelImporterMaterialImportMode.None;return;
         }
@@ -48,7 +55,7 @@ public static class NorthBuild {
         if(sm.bones.Length!=50 || sm.sharedMesh.blendShapeCount!=41) throw new System.Exception("Rig import incomplete");
         PlayerSettings.companyName="NorthlightPlay";
         PlayerSettings.productName="圣诞老人手忙脚乱";
-        PlayerSettings.bundleVersion="0.1.44";
+        PlayerSettings.bundleVersion="0.1.45";
         var art=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Emblem.png");
         if(art!=null)PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{art},IconKind.Application);
         PlayerSettings.defaultScreenWidth=900;

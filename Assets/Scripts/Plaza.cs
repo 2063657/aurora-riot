@@ -8,11 +8,10 @@ sealed partial class Plaza {
     readonly Transform village,twister,foot,coil;
     readonly Texture tall,wide;
     readonly Transform[] props=new Transform[12];
-    readonly Vector3[] flightVelocity=new Vector3[12];
     readonly Brush snowLace,sparks,lines,haze,stars;
     struct Fleck {public Vector3 p,v;public float life,total;public Color c;}
     readonly Fleck[] bursts=new Fleck[340]; int cursor;
-    float time,orbit,spin;
+    float time;
     public Plaza(Camera c){
         cam=c;
         tall=Resources.Load<Texture>("Village");wide=Resources.Load<Texture>("Wide");
@@ -127,56 +126,68 @@ sealed partial class Plaza {
             cursor=(cursor+1)%bursts.Length;
         }
     }
-    void Ornaments(float dt,float fly,float wind,float spring,float save){
-        // Only the two airborne gifts can lift decorations. Jumps act on impact.
-        float power=Clamp01(fly+wind);
-        var face=cam.WorldToViewportPoint((Vector3)Shader.GetGlobalVector("_Protect"));
-        for(int i=0;i<props.Length;i++){
-            Transform tr=props[i];
+    // All actors on the plaza sample one gift clock. Flight is a visual offset
+    // from each item's solved floor pose, so a rescue can restore it in one frame.
+    float gravityPhase,cyclonePhase,flightBank;
+    void Ornaments(float dt){
+        bool cyclone=cyclonePhase>0;
+        float phase=cyclone?cyclonePhase:gravityPhase;
+        for(int i=0;i<stock.Length;i++){
             var item=stock[i];
-            float size=BaseSize(i);
-            if(item.falling||power<=.001f){
-                item.airPosition=item.Position;
-                flightVelocity[i]=Vector3.zero;
-                continue;
-            }
-            float rnd=Repeat(i*.61803f,1),phase=i*2.39996f,angle=phase+orbit;
-            float v=.5f+.5f*Sin(phase+time*(.91f+.18f*rnd));
-            float radius=.98f+.67f*rnd;
-            Vector3 target=new Vector3(Cos(angle)*radius,.32f+3.42f*v,.42f+Sin(angle)*radius);
-            target.x+=.16f*Sin(time*3+i);
-            float margin=1-SmoothStep(0,1,InverseLerp(.53f,1.05f,Abs(target.x)));
-            target.y=Lerp(target.y,.24f+v*.53f,margin*Clamp01((.44f-target.z)*3));
             Vector3 ground=item.Position;
-            target=Vector3.Lerp(ground,target,power);
-            ref var velocity=ref flightVelocity[i];
-            velocity+=(target-item.airPosition)*(48+58*wind)*dt;
-            velocity*=Exp(-(8+3*wind)*dt);
-            item.airPosition+=velocity*dt;
-            // Align with a stable pose before touching the floor.
-            Vector3 p=Vector3.Lerp(ground,item.airPosition,SmoothStep(0,1,power*3));
-            float spinMix=Clamp01((p.y-ground.y)/(size*.7f));
-            var rot=Quaternion.Slerp(item.rotation,Quaternion.Euler(15*Sin(phase+spin),i*7+90*spin,spin*(i%2==0?115:-88)),spinMix);
-            p.y=Max(p.y,item.Support(rot));
-            tr.SetPositionAndRotation(p,rot);
-            var projected=cam.WorldToViewportPoint(p);
-            float dx=(projected.x-face.x)*cam.aspect,dy=projected.y-face.y;
-            float visibility=p.z>=.1f?1:SmoothStep(0,1,InverseLerp(.056f,.124f,Sqrt(dx*dx+dy*dy)));
-            tr.localScale=Vector3.one*size*Max(.001f,visibility);
-            if(Unsupported(p,-.72f*item.radius))item.contact.gameObject.SetActive(false);
-            else item.Contact(p,p.y-ground.y+item.offset.y);
-            if(power>.04f&&visibility>.29f){
-                Color c=i%2==0?Amber:Ice;
-                float scale=.3f+size*1.5f;
-                haze.Dot(p+Vector3.forward*.19f,scale,Tint(c,.43f*power));
-                stars.Dot(p+new Vector3(-.27f,.33f,-.33f)*size,.23f,Tint(Color.white,power*Pow(.5f+.5f*Sin(time*6+phase),4)));
-                Vector3 past=p;
-                for(int k=1;k<=8;k++){
-                    float e=k*.014f;
-                    var to=p-velocity*e+Vector3.down*(e*e)*2;
-                    lines.Line(past,to,(1-k*.095f)*.045f,Tint(c,(1-k*.116f)*power*.62f));past=to;
-                }
+            if(item.falling||phase<=0){item.airPosition=ground;continue;}
+            bool box=item.kind==4;
+            float seed=Repeat(.618034f*i+.11f,1),r=Repeat(.367f*i+.29f,1);
+            // Light baubles peel off first. Heavy parcels rejoin the ground
+            // sooner, with less rebound. Finish before Santa's own impact.
+            float start=.014f+.061f*seed+(1-item.mobility)*.155f;
+            float touch=.81f+r*.072f+(box?-.051f:0);
+            float rise=StepAt(phase,start,start+(cyclone?.142f:.232f));
+            float fall=InverseLerp(touch-.158f,touch,phase);
+            float air=rise*(1-fall*fall);
+            float rebound=InverseLerp(touch,touch+.065f,phase);
+            float hop=4*rebound*(1-rebound)*item.mobility*.205f;
+            if(air<=0&&hop<=0){item.airPosition=ground;continue;}
+
+            float age=phase-start,angle=i*2.39996f;
+            float level=.88f+2.08f*r+(box?-.21f:.12f);
+            Vector3 target;
+            if(cyclone){
+                angle+=age*(18.6f+seed*3.7f);
+                float radius=.78f+.17f*level+.27f*seed;
+                // Twist up the outside of the funnel. The near side dips low
+                // across the centre to leave the actor's face unobstructed.
+                target=new Vector3(radius*Cos(angle),level+.33f*Sin(angle*1.63f),
+                    .69f+radius*Sin(angle));
+                float near=(1-StepAt(target.z,-.35f,.47f))*(1-StepAt(Abs(target.x),.58f,1.05f));
+                target.y=Lerp(target.y,.33f+.37f*seed,near);
+            }else{
+                angle+=age*(6.3f+3.4f*r);
+                float lane=Sign(ground.x)*(.8f+.53f*seed);
+                target=new Vector3(lane+.18f*Sin(angle),level+.24f*Cos(angle*1.8f),
+                    .51f+1.68f*seed+.41f*Cos(angle));
             }
+            float pivot=item.pivot;
+            Vector3 centre=ground+Vector3.up*pivot;
+            Vector3 point=Vector3.Lerp(centre,target,rise*(1-SmoothStep(0,1,fall)));
+            point.y=Lerp(centre.y,target.y,air)+hop;
+            // Complete whole rotations around the centre of mass. Interpolating
+            // toward an arbitrary quaternion can reverse at the 180 degree seam.
+            float turns=InverseLerp(start,touch,phase)*(seed>.5f?1:-1);
+            float turn=360*SmoothStep(0,1,Abs(turns))*Sign(turns);
+            var rot=Quaternion.Euler(turn*(cyclone?2:1),turn,turn*(r>.5f?1:-1))*item.rotation;
+            Vector3 p=point-rot*(Vector3.up*pivot);
+            p.y=Max(p.y,item.Support(rot));
+            item.model.SetPositionAndRotation(p,rot);
+            if(Unsupported(p,-.72f*item.radius))item.contact.gameObject.SetActive(false);
+            else item.Contact(point,point.y-centre.y+item.offset.y);
+            var velocity=Vector3.ClampMagnitude((p-item.airPosition)/Max(.001f,dt),7);
+            item.airPosition=p;
+            if(air<.1f)continue;
+            Color c=cyclone?Ice:i%2==0?Amber:Mint;
+            stars.Dot(point+new Vector3(-.27f,.33f,-.33f)*item.size,.18f,
+                Tint(Color.white,air*Pow(.5f+.5f*Sin(time*6+i),4)));
+            if(cyclone)lines.Line(point,point-velocity*.071f,.024f,Tint(c,air*.42f));
         }
     }
     float landed=-10;
@@ -188,7 +199,7 @@ sealed partial class Plaza {
         float power=Max(snow,wind);
         if(power>.001f){
             float f=Tan(cam.fieldOfView*Deg2Rad*.5f);
-            for(int j=0;j<(wind>.12f?2100:735);j++){
+            for(int j=0;j<(wind>.12f?1720:735);j++){
                 float q=Repeat(j*.618034f,1),speed=.16f+.22f*q+.24f*wind;
                 float y=1.07f-1.14f*Repeat(j*.43257f+t*speed,1);
                 float x=1.22f*Repeat(j*.758323f+wind*(t*.09f+.24f*Sin(5*y+t*3))+.024f*Sin(3*t+j),1)-.11f;
@@ -214,7 +225,7 @@ sealed partial class Plaza {
         if(wind>.01f)for(int j=0;j<420;j++){
             float q=Repeat(j*.6712f,1),v=Repeat(j*.49291f+t*(.26f+.14f*q),1),a=j*2.39996f+t*(4.2f+q*1.6f);
             var p=Spiral(a,v,0)+new Vector3(.32f*Cos(j),.09f*Sin(j),.33f*Sin(j*3));
-            float alpha=wind*Sin(v*PI)*(.012f+.046f*q)*Lerp(.1f,1,InverseLerp(.38f,1.15f,Vector2.Distance(p,santa.Face)));
+            float alpha=wind*Sin(v*PI)*(.009f+.035f*q)*Lerp(.1f,1,InverseLerp(.38f,1.15f,Vector2.Distance(p,santa.Face)));
             haze.Dot(p,1.17f+.79f*q,Tint(new Color(.8f,.93f,1),alpha),.38f*Sin(a),.31f);
         }
         float uLand=t-landed;{float u=uLand;
@@ -275,7 +286,7 @@ sealed partial class Plaza {
         }
     }
     void Ribbons(float t,float fly,float wind,float spring,float save,Vector3 center){
-        storm.SetFloat("_Strength",wind*.88f);twister.gameObject.SetActive(wind>.005f);
+        storm.SetFloat("_Strength",wind*.75f);twister.gameObject.SetActive(wind>.005f);
         twister.localRotation=Quaternion.Euler(0,t*88,0);
         if(wind>.02f)for(int i=0;i<1430;i++){
             float q=Repeat(i*.67123f,1),v=Repeat(i*.31671f+t*(.31f+.29f*q),1);
@@ -339,7 +350,7 @@ sealed partial class Plaza {
             var v=slots[i];if(v==null)continue;
             if(v.type!="gift"||v.effect>3)continue;
             float phase=(time-v.start)/.67f;if(phase<0||phase>=1)continue;
-            var seat=Hud.Seat(i,cam.aspect>1,time);
+            var seat=Hud.Seat(i,cam.aspect>1,time,v);
             Vector3 p0=cam.ViewportToWorldPoint(new Vector3(seat.x,1-seat.y,4.9f));
             Vector3 p2=v.effect==2?Vector3.up*.08f:v.effect==3?santa.center:i==1?santa.Right:santa.Left;
             Vector3 p1=(p0+p2)*.5f+new Vector3((i==1?1:-1)*.58f,.31f,-.66f);
@@ -363,10 +374,10 @@ sealed partial class Plaza {
     static readonly Color ivorySpark=new Color(1,.92f,.66f);
     float heartAt=-10,giftAt=-10;bool launch;int gift;
     readonly float[] taps={-10,-10,-10};
-    public void Settle(){ClearImpacts();ClearCelebration();ClearPranks();ClearWinterGags();landed=giftAt=heartAt=-10;for(int j=0;j<3;j++)startFx[j]=-20;for(int i=0;i<taps.Length;i++)taps[i]=-10;}
+    public void Settle(){ClearImpacts();ClearCelebration();ClearPranks();ClearWinterGags();landed=giftAt=heartAt=-10;gravityPhase=cyclonePhase=0;for(int j=0;j<3;j++)startFx[j]=-20;for(int i=0;i<taps.Length;i++)taps[i]=-10;}
     public void Flick(int kind,float now){taps[kind]=now;}
     public void Hearts(float now,bool burst){heartAt=now;launch=burst;}
-    public void Salute(int kind,float now){giftAt=now;gift=kind;}
+    public void Salute(int kind,float now){giftAt=now;gift=kind;flightBank=Sign(Sin(walk));}
     void Reactions(float t,Nicholas santa){
         float h=t-heartAt;
         if(h>=0&&h<2.2f)for(int j=0;j<(launch?38:13);j++){
@@ -399,8 +410,9 @@ sealed partial class Plaza {
     }
     public void Draw(float t,float dt,float fly,float wind,float spring,float save,float lift,Nicholas santa,float shake,Visitor[] slots){
         time=t;
-        orbit+=dt*(.84f+2.26f*wind);
-        spin+=dt*Clamp01(fly+wind+spring);
+        float phase=(t-giftAt)/Stage.EffectTime(gift);
+        gravityPhase=gift==0&&phase>0&&phase<1?phase:0;
+        cyclonePhase=gift==1&&phase>0&&phase<1?phase:0;
         Shader.SetGlobalVector("_Protect",santa.Face);
         Shader.SetGlobalVector("_Weather",new Vector4(fly,wind,spring,save));
         Shader.SetGlobalFloat("_Now",t);
@@ -420,7 +432,7 @@ sealed partial class Plaza {
         foot.position=new Vector3(center.x*.87f,.015f,center.z);
         foot.localScale=new Vector3(2.4f+lift,.95f+lift,1);
         shadow.SetColor("_Tint",new Color(.008f,.009f,.05f,.91f-.37f*lift));
-        Nights(t,dt,santa);Ornaments(dt,fly,wind,spring,save);
+        Nights(t,dt,santa);Ornaments(dt);
         Snow(t,fly,wind,save); Weather(t,wind,santa);
         Ribbons(t,fly,wind,spring,save,center);
         for(int i=0;i<bursts.Length;i++){

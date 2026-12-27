@@ -65,22 +65,25 @@ sealed partial class Nicholas {
         }finally{Object.Destroy(baked);}
     }
     void Dress(float age){
-        float socks=stunt==40&&looseBoot[0]!=null&&looseBoot[1]!=null?
-                    Beat(age,1.087f,1.167f,1.985f,2.084f):0;
+        float off=0;
         if(looseBoot[0]!=null&&looseBoot[1]!=null){
-            bool detached=socks>.001f;
-            if(looseBoot[0].gameObject.activeSelf!=detached)
-                foreach(var item in looseBoot)item.gameObject.SetActive(detached);
-            if(detached){
-                for(int i=0;i<2;i++){
-                    string key=arms[i].boot;
-                    var inv=Matrix4x4.TRS(joints[key].position,joints[key].rotation*Quaternion.Inverse(bind[key]),Vector3.one).inverse;
-                    suit.SetMatrix(i==0?sockLId:sockRId,inv);
-                }
+            // Restore each boot when that ankle reaches its own cuff.
+            Vector4 gain=Vector4.zero;
+            for(int i=0;i<2;i++){
+                float delay=.165f*i;
+                gain[i]=stunt==40?Beat(age,1.087f,1.167f,2.269f+delay,2.31f+delay):0;
+                bool detached=gain[i]>.001f;
+                if(looseBoot[i].gameObject.activeSelf!=detached)looseBoot[i].gameObject.SetActive(detached);
+                if(!detached)continue;
+                string key=arms[i].boot;
+                var inv=Matrix4x4.TRS(joints[key].position,joints[key].rotation*Quaternion.Inverse(bind[key]),Vector3.one).inverse;
+                suit.SetMatrix(i==0?sockLId:sockRId,inv);
+                off=1;
             }
+            if(off>0)suit.SetVector("_SockGain",gain);
         }
         GustCostume(age);
-        suit.SetVector(costumeId,new Vector4(press,charge,0,socks));
+        suit.SetVector(costumeId,new Vector4(press,charge,0,off));
     }
 }
 }

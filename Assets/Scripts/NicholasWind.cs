@@ -104,7 +104,7 @@ sealed partial class Nicholas {
     }
     void GustCostume(float age){
         if(jacket==null)return;
-        bool show=stunt==15&&age>.354f&&age<1.84f;
+        bool show=stunt==15&&age>.354f&&age<1.62f;
         if(show!=coatOut){
             coatOut=show;
             skin.sharedMesh=show?gustSuit:winterSuit;
@@ -122,7 +122,7 @@ sealed partial class Nicholas {
         waistSkin.localScale=V(.445f,.171f,.343f);
         // The buckle travels with the jacket. The red waistband tucks
         // under its hem as the arms extend through the sleeves.
-        float dressing=Ease(age,1.713f,1.837f);
+        float dressing=Ease(age,1.57f,1.618f);
         beltSkin.localScale=Vector3.one*(1-.37f*dressing);
         waistSkin.localScale*=1-.35f*dressing;
         belly.localScale=Vector3.one*(1-.29f*dressing);
@@ -139,11 +139,11 @@ sealed partial class Nicholas {
 
         // During liftoff and re-entry blend from the exact moving sleeve pose.
         // The two armholes then collapse and the loose cuffs flap in the gust.
-        float fly=Beat(age,.354f,.542f,1.693f,1.837f);
+        float fly=Beat(age,.354f,.542f,1.567f,1.613f);
         float u=InverseLerp(.354f,1.085f,Min(.819f,age));
         float fall=InverseLerp(.819f,1.13f,age);
         float settle=Ease(age,1.08f,1.16f),grip=Ease(age,1.391f,1.507f);
-        float lift=Ease(age,1.47f,1.714f);
+        float lift=Ease(age,1.45f,1.601f);
         float rest=settle*(1-lift);
         var airborne=V(1.14f*Sin(PI*2*u+.12f),2.59f+.42f*Sin(u*PI),-.53f);
         var ground=V(-.414f,.09f,-.651f);

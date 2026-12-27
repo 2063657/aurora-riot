@@ -2,6 +2,8 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 namespace Northlight {
 sealed partial class Nicholas {
+    public static float MagnetSwing(float t)=>Beat(t,.073f,.268f,.561f,.78f)*Sin(14*(t-.107f));
+    public static float MagnetThrow(float t)=>Beat(t,.58f,.782f,.853f,1.04f)-.27f*Beat(t,.942f,1.039f,1.085f,1.246f);
     public Vector3 Belt=>joints["Spine"].position+new Vector3(0,-.017f,0);
     public Vector3 HatTop=>joints["Head"].position+FaceRot*new Vector3(.055f,.525f,.087f);
     public bool AtGlass {get;private set;}
@@ -285,11 +287,11 @@ sealed partial class Nicholas {
         case 11:{
             // Snowball streaks past. He ducks sideways, then reaches out to
             // inspect the hole before another piece of glass breaks free.
-            float duck=B(.02f,.22f,.46f,.68f),reach=B(.48f,.67f,.83f,1);
-            float dodge=B(.8f,.91f,.97f,1.18f);
-            origin+=V(-.49f*duck+.26f*reach-.22f*dodge,-.41f*duck-.27f*dodge,-.71f*reach);
-            back=V(-41*duck-21*reach+28*dodge,-30*duck,39*duck-24*reach+39*dodge);
-            neck=V(23*duck+28*reach,-7*duck+15*reach,-13*duck+9*reach);
+            float duck=B(.02f,.25f,.41f,.6f),reach=B(.86f,1.018f,1.09f,1.19f);
+            float dodge=B(.51f,.708f,.803f,.956f);
+            origin+=V(-.59f*duck+.21f*reach+.52f*dodge,-.34f*duck-.38f*dodge,-.71f*reach);
+            back=V(-31*duck-18*reach-41*dodge,-30*duck+29*dodge,38*duck-24*reach-29*dodge);
+            neck=V(23*duck+28*reach+25*dodge,-7*duck+15*reach-19*dodge,-13*duck+9*reach);
             left.palm=V(-.6f+.31f*duck,.66f+.47f*duck-.31f*reach,-.36f-.32f*duck);
             right.palm=V(.64f-.50f*duck-.29f*reach,.82f+.22f*duck+.31f*reach,-.41f-.46f*reach);
             left.foot.y+=.42f*duck+.28f*dodge;right.foot.y+=.41f*duck+.28f*dodge;
@@ -346,35 +348,40 @@ sealed partial class Nicholas {
             right.foot+=V(.17f*sail,.36f*sail+.56f*dip-.18f*fight,-.53f*dip);
             // Only reach down once the coat has settled on the snow.
             float bend=B(1.17f,1.41f,1.48f,1.71f);
-            float thread=B(1.45f,1.7f,1.83f,2f),pull=A(1.63f,1.945f);
-            origin+=V(-.23f*bend,-.34f*bend,-.045f*bend);
-            left.foot+=V(.12f*bend,.34f*bend,.16f*bend);
-            right.foot+=V(.12f*bend,.34f*bend,.27f*bend);
-            back+=V(-59*bend+15*pull,14*bend-26*thread,-9*bend+17*pull);
-            neck+=V(-12*bend,16*bend,14*thread);
+            float thread=B(1.435f,1.581f,1.61f,1.687f);
+            float hem=B(1.591f,1.733f,1.896f,2.042f),tug=A(1.738f,1.941f);
+            origin+=V(-.23f*bend,-.34f*bend-.058f*tug,-.045f*bend);
+            left.foot+=V(.12f*bend,.34f*bend+.058f*tug,.16f*bend);
+            right.foot+=V(.12f*bend,.34f*bend+.058f*tug,.27f*bend);
+            back+=V(-59*bend-12*hem,14*bend-9*hem,-9*bend+6*tug);
+            neck+=V(-12*bend-9*hem,16*bend,7*tug);
             left.palm=Vector3.Lerp(left.palm,V(-.38f,-.327f,-.604f),bend);
             right.palm=Vector3.Lerp(right.palm,V(.18f,-.294f,-.622f),bend);
-            left.palm=Vector3.Lerp(left.palm,V(-.57f-.29f*pull,.92f-.46f*pull,-.39f+.38f*pull),thread);
-            right.palm=Vector3.Lerp(right.palm,V(.19f+.62f*pull,.77f-.13f*pull,-.67f+.63f*pull),thread);
+            left.palm=Vector3.Lerp(left.palm,V(-.43f,.71f,-.53f),thread);
+            right.palm=Vector3.Lerp(right.palm,V(.21f,.66f,-.61f),thread);
+            left.palm=Vector3.Lerp(left.palm,V(-.34f-.102f*tug,.161f-.18f*tug,-.37f),hem);
+            right.palm=Vector3.Lerp(right.palm,V(.34f+.102f*tug,.161f-.18f*tug,-.37f),hem);
             drag=-73*sail+9*fight;
             Feel(.91f*sail,.73f*push+dip,push,0);
             comicFace[31]=.96f*sail;break;
         }
         case 36:{
-            float haul=B(.01f,.45f,.99f,1.37f),run=Sin(27*t)*haul;
-            float swing=B(.24f,.49f,.94f,1.25f)*Sin(t*10);
-            turn=Quaternion.Euler(0,27*swing,51*swing);
-            origin.x+=.43f*swing;
-            float dive=E(.98f,1.39f),push=E(1.48f,1.91f),low=dive*(1-push);
-            origin+=V(.31f*run,.65f*haul+.054f*Abs(run)+.19f*A(.99f,1.39f)-.51f*low,
-                      1.13f*haul-.76f*low);
-            back=V(-49*haul-84*low,-13*haul,34*run);
-            hips=V(-21*haul-59*low,0,0);neck=V(33*haul+39*low,0,8*dive);
-            left.Legs(-.28f,-.66f+.34f*Max(0,run)+.55f*low,.39f*run+.54f*low,-32*low);
-            right.Legs(.28f,-.66f+.31f*Max(0,-run)+.61f*low,-.32f*run+.49f*low,-32*low);
-            left.palm=V(-.49f,.62f+.32f*run-.81f*low,-.19f-.42f*run-.84f*low);
-            right.palm=V(.49f,.62f-.33f*run-.81f*low,-.19f+.42f*run-.81f*low);
-            Feel(A(.96f,1.38f),B(1.29f,1.38f,1.54f,1.69f),haul,push);break;
+            // The clasp reverses first. The rest of the body overshoots it.
+            float grip=B(.08f,.31f,1.172f,1.404f);
+            float swing=MagnetSwing(t-.063f),lag=MagnetSwing(t-.141f);
+            float cast=MagnetThrow(t-.056f),trail=MagnetThrow(t-.158f)-cast;
+            float landing=B(1.278f,1.429f,1.572f,1.889f);
+            float kick=Sin(28*t)*grip;
+            origin+=V(.86f*swing+.077f*kick,.63f*grip+.34f*cast+.092f*Abs(kick)-.49f*landing+.17f*A(1.446f,1.647f),1.79f*cast-.51f*landing);
+            turn=Quaternion.Euler(0,28*lag,-36*swing+24*lag);
+            hips=V(21*trail-59*landing,0,0);
+            back=V(-21*grip-76*landing+48*trail,-16*lag,27*(lag-swing));
+            neck=V(26*grip+42*landing-21*trail,11*kick,13*lag);
+            left.Legs(-.30f,-.66f+.29f*Max(0,kick)+.55f*landing,.54f*trail+.21f*kick+.54f*landing,-32*landing);
+            right.Legs(.31f,-.66f+.27f*Max(0,-kick)+.61f*landing,.54f*trail-.24f*kick+.49f*landing,-32*landing);
+            left.palm=V(-.61f+.26f*(lag-swing),.37f+.46f*grip+.33f*kick-.56f*landing,-.24f+.57f*trail-.8f*landing);
+            right.palm=V(.61f+.26f*(lag-swing),.37f+.49f*grip-.33f*kick-.56f*landing,-.24f+.57f*trail-.8f*landing);
+            Feel(grip,landing,grip,.38f*landing);break;
         }
         case 10:{
             // Catapult turns his entire body sideways. He plants his outer
@@ -415,7 +422,12 @@ sealed partial class Nicholas {
             float shove=A(.58f,.81f)+A(.84f,1.12f),dizzy=B(1.39f,1.54f,1.66f,1.84f);
             Sit(squash*(1-stand));
             origin.x=.069f*wobble+.018f*peek+.11f*dizzy*Sin(21*t);
-            origin.y+=.14f*shove;
+            float misstep=B(1.354f,1.527f,1.638f,1.842f);
+            origin.x-=.345f*misstep;
+            left.foot.x-=.24f*A(1.356f,1.641f);
+            left.foot.y+=.225f*A(1.356f,1.62f);
+            right.foot.y+=.218f*A(1.62f,1.844f);
+            origin.y+=.14f*shove-.14f*misstep;
             origin.z+=.084f*squash*(1-stand);
             back=V(-8*squash*(1-stand),0,-9*wobble-5*peek+17*dizzy*Sin(21*t));
             neck=V(15*peek,16*peek+29*dizzy*Cos(21*t),21*peek);
@@ -448,23 +460,36 @@ sealed partial class Nicholas {
             Feel(peek,.81f*cover+B(2.32f,2.4f,2.61f,2.8f),0,thud);break;
         }
         case 31:{
-            float split=B(.18f,.86f,1.32f,2.05f),shake=B(.03f,.18f,1.51f,1.966f);
-            float gap=.323f+.605f*split;
-            float after=A(1.22f,1.51f),heel=Sin(18*t),thrown=B(1.21f,1.49f,1.62f,1.96f);
+            if(t>=1.55f){
+                // Dust closes across the empty pit. Cut to a supported sitting
+                // pose instead of interpolating the actor up through the street.
+                float seat=1-E(2.36f,2.706f),brace=B(2.255f,2.36f,2.48f,2.706f);
+                float cough=B(1.898f,1.976f,1.993f,2.097f)+.89f*B(2.137f,2.205f,2.226f,2.32f);
+                float inhale=A(1.761f,1.901f)+A(2.014f,2.14f);
+                float sleeve=B(1.726f,1.907f,2.217f,2.352f);
+                Sit(seat);
+                origin+=V(-.075f*seat,-.034f*cough+.026f*inhale,.057f*seat-.138f*brace);
+                back=V(-6*seat+16*inhale-27*cough-34*brace,9*sleeve,-7*seat+11*cough+9*brace);
+                neck=V(-11*seat-12*cough+15*inhale+23*brace,-21*sleeve,8*seat);
+                left.palm=Vector3.Lerp(left.palm,V(-.635f,-.202f,.09f-.34f*brace),seat);
+                right.palm=Vector3.Lerp(right.palm,V(.593f,-.164f,-.196f),seat);
+                right.palm=Vector3.Lerp(right.palm,V(.086f,.716f-.144f*cough,-.56f-.194f*cough),sleeve);
+                Feel(.18f*inhale,.81f*cough+.52f*(1-E(1.686f,1.829f)),.29f*seat,.48f*seat);
+                comicFace[31]=.84f*cough;
+                break;
+            }
+            float split=E(.18f,.86f),shake=E(.03f,.18f);
+            float gap=.323f+.605f*split,heel=Sin(18*t);
             float jitter=Sin(32*t)*shake;
-            origin=V(.08f*heel*shake+.37f*thrown,.84f-.55f*split*split+.025f*jitter+.34f*after,.054f+.13f*thrown);
-            left.Legs(-gap-origin.x,.175f-origin.y+.61f*thrown+.39f*after,.01f-.48f*thrown,54*thrown,9+31*split);
-            right.Legs(gap-origin.x,.175f-origin.y+.15f*after,.01f-.29f*thrown,12*thrown,-9-31*split);
-            back=V(-53*split+48*thrown,19*heel*split,14*jitter-71*thrown);
-            hips.z=-36*thrown;
-            neck=V(43*split-28*thrown,30*split*Sin(8*t),20*thrown);
-            float brace=E(.45f,.79f)*(1-E(1.21f,1.39f));
-            left.palm=V(-.78f+.15f*brace+.65f*thrown,.73f-.93f*brace+.39f*thrown+.18f*heel,-.37f-.34f*brace);
-            right.palm=V(.78f-.15f*brace,.73f-.93f*brace-.81f*thrown-.18f*heel,-.37f-.34f*brace);
-            float sink=B(.91f,1.12f,1.22f,1.43f);
-            origin.y-=.46f*sink;belowStage=sink>.01f;
-            Flounder(sink,Sin(23*t),1.08f);
-            Feel(shake,B(.75f,.84f,.97f,1.08f)+B(1.46f,1.53f,1.65f,1.84f),0,split);break;
+            origin=V(.08f*heel*shake,.84f-.55f*split*split+.025f*jitter,.054f);
+            left.Legs(-gap-origin.x,.175f-origin.y,.01f,0,9+31*split);
+            right.Legs(gap-origin.x,.175f-origin.y,.01f,0,-9-31*split);
+            back=V(-53*split,19*heel*split,14*jitter);
+            neck=V(43*split,30*split*Sin(8*t),0);
+            float braceFall=E(.45f,.79f);
+            left.palm=V(-.78f+.15f*braceFall,.73f-.93f*braceFall+.18f*heel,-.37f-.34f*braceFall);
+            right.palm=V(.78f-.15f*braceFall,.73f-.93f*braceFall-.18f*heel,-.37f-.34f*braceFall);
+            Feel(shake,B(.75f,.84f,.97f,1.08f),0,split);break;
         }
         case 32:{
             float plunge=B(.48f,.79f,1.24f,1.58f),rear=B(.36f,.51f,.62f,.81f);
@@ -587,25 +612,49 @@ sealed partial class Nicholas {
             float leftTry=B(.09f,.22f,.29f,.42f)+B(.68f,.78f,.82f,.91f);
             float rightTry=B(.37f,.51f,.58f,.73f)+B(.84f,.95f,.99f,1.09f);
             float sway=leftTry-rightTry,pull=leftTry+rightTry;
-            float freed=E(1.08f,1.19f),flight=A(1.1f,1.53f),up=E(1.8f,2.04f);
-            float shift=freed*(1-up),falling=E(1.31f,1.53f)*(1-up);
-            float overshoot=A(1.53f,1.72f),hop=A(1.80f,2.03f);
-            origin+=V(.121f*sway-.3f*shift+.132f*falling,.091f*pull+.79f*flight-.48f*falling+.13f*overshoot+.41f*hop,1.44f*E(1.1f,1.53f)*(1-up));
-            back=V(-31*pull+39*flight+57*falling-37*overshoot-44*hop,-14*sway,-24*sway+29*flight+18*falling);
-            neck=V(-14*pull-17*flight-31*falling,12*sway,-15*falling);
-            hips.z=18*flight+13*falling;
-            // The toe stays stuck as the heel peels up. Once free the knitted
-            // feet swing forward, then follow the same arc back into the cuffs.
-            left.foot.x-=.121f*sway;right.foot.x-=.121f*sway;
-            left.foot.y-=.091f*rightTry;right.foot.y-=.091f*leftTry;
-            left.toe.x=-17*leftTry;right.toe.x=-17*rightTry;
-            left.foot=Vector3.Lerp(left.foot,V(-.22f,-.11f+.33f*flight+.43f*falling,-.52f),shift);
-            right.foot=Vector3.Lerp(right.foot,V(.47f,-.12f+.51f*flight+.27f*falling,-.41f),shift);
-            left.toe.x+=43*shift;right.toe.x+=36*shift;
-            left.palm=V(-.67f+.26f*rightTry-.17f*shift,.34f+.54f*leftTry+.62f*flight-.56f*falling,-.31f);
-            right.palm=V(.67f-.25f*leftTry-.55f*falling,.34f+.54f*rightTry+.65f*flight-.43f*falling,-.39f);
-            Flounder(hop,Sin(17*t),.68f);
-            Feel(flight,B(1.44f,1.52f,1.65f,1.78f),pull,falling);
+            float freed=E(1.08f,1.19f),flight=A(1.1f,1.53f),stand=E(2.48f,2.757f);
+            float shift=freed*(1-stand),seat=E(1.31f,1.53f)*(1-stand);
+            float overshoot=A(1.53f,1.69f),slump=B(1.33f,1.51f,1.6f,1.81f);
+            // Glance from the socks to the abandoned boots. Plant the palms
+            // beside his hips twice to shuffle along the paving on his seat.
+            float look=B(1.64f,1.815f,2.392f,2.63f);
+            float one=E(1.835f,1.989f),two=E(2.029f,2.181f);
+            float lean1=A(1.812f,2.005f),lean2=A(2.014f,2.197f);
+            float rock=lean1-lean2,shove=lean1+lean2;
+            float stride=1.44f*E(1.1f,1.53f)-.426f*one-.48f*two;
+            float gather=B(2.38f,2.49f,2.571f,2.75f);
+            origin+=V(.121f*sway-.3f*shift+.132f*seat+.168f*two*(1-stand)+.104f*rock,
+                      .091f*pull+.79f*flight-.48f*seat+.103f*overshoot+.068f*shove,
+                      stride*(1-E(2.453f,2.693f)));
+            back=V(-31*pull+39*flight+57*slump-24*overshoot-14*look+18*shove-39*gather,
+                   -14*sway+15*rock,-24*sway+29*flight+18*slump-21*rock);
+            neck=V(-14*pull-17*flight-31*slump-19*look+13*gather,12*sway+21*look*Cos(16*(t-1.81f)),-15*slump);
+            hips.z=18*flight+13*slump-9*rock;
+            void FetchBoot(ref Limbs leg,int side,float tryHard,float opposite){
+                float delay=side<0?0:.165f;
+                float put=E(2.087f+delay,2.221f+delay);
+                float step=A(2.081f+delay,2.297f+delay);
+                leg.foot+=V(-.121f*sway,-.091f*opposite,0);
+                leg.toe.x=-17*tryHard;
+                var extended=V(side*(.357f+.09f*slump)+.109f*slump,
+                             -.122f+(.41f-.09f*side)*flight+(.35f-.08f*side)*slump+.089f*shove,
+                             -.52f-.075f*shove);
+                leg.foot=Vector3.Lerp(leg.foot,extended,shift);
+                leg.toe.x+=(39-4*side)*shift;
+                // The boot cuff remains fixed in world space as he stands.
+                leg.foot=Vector3.Lerp(leg.foot,V(side*.323f,.165f,.07f)-origin,put);
+                leg.foot.y+=.22f*step;
+                leg.toe.x*=1-put;
+                float brace=B(1.585f,1.813f,2.15f,2.333f);
+                leg.palm=Vector3.Lerp(leg.palm,V(side*(.565f+.038f*shove)-.081f*rock,
+                        .109f-origin.y+.061f*Max(0,side*rock),-.176f+.372f*(one+two-E(1.966f,2.042f))),brace);
+                float reach=B(2.118f+delay,2.245f+delay,2.53f,2.753f);
+                leg.palm=Vector3.Lerp(leg.palm,V(.359f*side,.13f-.208f*gather,-.602f),reach);
+            }
+            left.palm=V(-.67f+.26f*rightTry-.17f*shift,.34f+.54f*leftTry+.62f*flight-.56f*seat,-.31f);
+            right.palm=V(.67f-.25f*leftTry-.55f*slump,.34f+.54f*rightTry+.65f*flight-.43f*seat,-.39f);
+            FetchBoot(ref left,-1,leftTry,rightTry);FetchBoot(ref right,1,rightTry,leftTry);
+            Feel(flight+.54f*look,B(1.44f,1.52f,1.65f,1.78f)+.56f*gather,pull+.6f*shove,seat);
             break;
         }
         case 41:{
@@ -630,14 +679,40 @@ sealed partial class Nicholas {
             break;
         }
         case 42:{
+            if(t>=2.62f){
+                // Cut from the glass to the plaza with the belly already
+                // grounded. Lift the head first, push off one hand, rub
+                // the temple with the other, then bring the boots under him.
+                float flat=1-E(2.732f,3.146f),low=1-E(2.961f,3.354f);
+                float look=B(2.701f,2.863f,3.061f,3.272f);
+                float rub=B(2.87f,3.017f,3.233f,3.432f);
+                float jiggle=Sin((t-3.017f)*46)*rub;
+                float strain=B(2.852f,3.041f,3.162f,3.362f);
+                float lean=-73*flat-16*low;
+                float yaw=-31*low+4*jiggle;
+                turn=Quaternion.Euler(0,yaw,0);
+                origin=V(-.192f*low,.826f-.464f*low,.056f+.24f*flat);
+                hips=V(-65*flat-9*low,0,-4*strain);
+                back=V(lean,0,-7*strain);
+                neck=V(15*flat+24*look+5*jiggle,24*flat+12*rub,-11*rub);
+                // Targets stay in the horizontal yaw frame while the hip folds.
+                left.Legs(-.323f-.076f*low,-.661f+.521f*low+.18f*flat,.014f+.662f*flat,-81*flat,8);
+                right.Legs(.323f+.078f*low,-.661f+.546f*low+.125f*flat,.014f+.642f*flat,-79*flat,-8);
+                left.palm=Vector3.Lerp(left.palm,V(-.642f,-.269f,-.352f-.288f*flat),low);
+                right.palm=Vector3.Lerp(right.palm,V(.648f,-.259f,-.324f-.526f*flat),low);
+                Vector3 temple=Quaternion.Euler(lean,0,-7*strain)*V(.24f+.05f*jiggle,1.063f+.071f*jiggle,-.218f);
+                right.palm=Vector3.Lerp(right.palm,temple,rub);
+                Feel(.16f*look,Clamp01(1-E(2.719f,2.878f)+.69f*rub),.4f*rub,.33f*low);
+                break;
+            }
             // The cuts between far rooftops and the near stair use perspective
             // rather than scaling the actor. Each return leaves a wider trail.
             float a=E(.045f,.26f),b=E(.26f,.51f),c=E(.52f,.745f),d=E(.78f,.998f),e=E(1.0f,1.224f);
             float race=B(.03f,.12f,1.14f,1.34f),dash=InverseLerp(1.205f,1.5f,t);
             float slide=Slide(t),peel=E(2.32f,2.41f),hit=A(1.50f,1.65f);
             press=B(1.468f,1.501f,2.28f,2.34f);
-            AtGlass=t>1.21f&&t<2.48f;
-            belowStage=slide>0&&t<2.5f;
+            AtGlass=t>1.21f;
+            belowStage=slide>0;
             float ready=B(1.18f,1.39f,2.32f,2.41f);
             origin=Vector3.Lerp(origin,V(-2.1f,2.26f,6.71f),a);
             origin=Vector3.Lerp(origin,V(2.72f,3.32f,9.6f),b);
@@ -650,10 +725,9 @@ sealed partial class Nicholas {
             back=V(-32*race-53*ready,44*bank,61*bank);
             neck=V(21*race+53*ready,-21*bank,11*bank-4*slide);
             hips.x=-30*ready;
-            // All wrist forces stay in the glass plane. On the last part of
-            // the slide, move back under the lower edge before standing.
-            w=B(0,.071f,2.402f,2.55f);
-            focus=V(.018f*Sin(17*t)*slide,1.324f-.034f*hit-1.38f*slide-2.51f*peel,-4.765f-.022f*hit+4.85f*peel);
+            // Keep the slide on the same glass plane until the camera cuts.
+            w=E(0,.071f);
+            focus=V(.018f*Sin(17*t)*slide,1.324f-.034f*hit-1.38f*slide-2.51f*peel,-4.765f-.022f*hit);
             focusWeight=dash*(1.34f-.34f*dash)*w;
             float pump=Sin(25*t)*race;
             left.Legs(-.31f,-.48f+.15f*pump+.12f*ready,.31f+.16f*pump+.16f*ready,-14);

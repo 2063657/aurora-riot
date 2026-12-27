@@ -21,6 +21,7 @@ sealed partial class Plaza {
     }
     void Nights(float t,float dt,Nicholas santa){
         GroundStep(dt,santa);
+        Shader.SetGlobalFloat("_HoofLift",deer.position.y);
         NeighbourFrame(t);
         Garland(t);
         for(int k=0;k<11;k++){

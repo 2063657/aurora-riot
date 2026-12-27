@@ -30,16 +30,12 @@ sealed partial class Nicholas {
         }
         case 31:{
             // A moment of suspension, then actual free fall into the fissure.
-            float drop=Clamp01((t-.91f)/.388f),outOfPit=E(1.49f,1.88f);
-            float hang=E(.79f,.949f)*(1-outOfPit);
-            float plunge=drop*drop*(1-outOfPit);
-            if(t<=.79f)return;
-            p=Vector3.Lerp(p,V(.045f*Sin(19*t),.315f,.13f),hang);
-            p.y-=2.84f*plunge;
-            p.y+=.56f*A(1.79f,2.064f);
-            submerged=t>.95f&&outOfPit<.98f;
-            float fold=E(.95f,1.107f)*(1-outOfPit);
-            float gather=E(.802f,.958f)*(1-outOfPit);
+            if(t<=.79f||t>=1.55f)return;
+            float drop=Clamp01((t-.91f)/.388f);
+            p=Vector3.Lerp(p,V(.045f*Sin(19*t),.315f,.13f),E(.79f,.949f));
+            p.y-=2.84f*drop*drop;
+            submerged=t>.95f;
+            float fold=E(.95f,1.107f),gather=E(.802f,.958f);
             l.foot.x=Lerp(l.foot.x,-.291f,gather);r.foot.x=Lerp(r.foot.x,.298f,gather);
             spine=Vector3.Lerp(spine,V(13,-12,8*Sin(t*20)),fold);
             head=Vector3.Lerp(head,V(24,8,4),fold);
@@ -59,18 +55,6 @@ sealed partial class Nicholas {
             l.foot.y+=.33f*coil;r.foot.y+=.33f*coil;
             l.palm+=V(.14f*windmill,.44f*windmill,.21f*air);
             r.palm+=V(.14f*windmill,-.44f*windmill,-.21f*air);
-            break;
-        }
-        case 36:{
-            float tug=B(.14f,.4f,.91f,1.16f);
-            float yaw=Sin((t-.22f)*9.2f);
-            q=Quaternion.Euler(0,16*tug,44*yaw*tug)*q;
-            p.x+=.32f*tug*yaw;
-            p.y+=.44f*tug+.21f*A(1.39f,1.697f);
-            float grip=B(.5f,.61f,.865f,1.07f);
-            l.palm=Vector3.Lerp(l.palm,V(-.16f,.24f,-.39f),grip);
-            r.palm=Vector3.Lerp(r.palm,V(.16f,.24f,-.39f),grip);
-            head.z-=21*yaw*tug;
             break;
         }
         case 16:{

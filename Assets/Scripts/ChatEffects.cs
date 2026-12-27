@@ -33,7 +33,7 @@ sealed partial class Plaza {
     void SetupPranks(){
         Material enamel=SurfacePaint(Color.white,4);
         Transform Prop(string name,NoelCraft shape)=>Show(name,shape.Finish(name),enamel);
-        var gold=NoelCraft.gold;var bright=NoelCraft.braid;var ruby=NoelCraft.ruby;
+        var ruby=NoelCraft.ruby;
         var m=new NoelCraft();
         Color edge=new Color(.58f,.64f,.71f),ivory=Color.white;
         m.Rim(edge,new Vector3(.001f,-.141f,.001f),new Vector3(.581f,-.141f,.36f),
@@ -43,9 +43,13 @@ sealed partial class Plaza {
         var slabMat=SurfacePaint(Color.white,3);
         plate=Show("Springboard",m.Finish("Bevelled slate"),slabMat);
         m=new NoelCraft();
-        m.Pipe(144,.041f,gold,u=>RadFx(u*PI*12)*.282f+Vector3.up*u);
-        Bead(m,.314f,.01f,.038f,bright);Bead(m,.314f,.989f,.043f,bright);
-        plunger=Prop("Catapult compression spring",m);
+        m.Pipe(144,.041f,ivory,u=>RadFx(u*PI*12)*.282f+Vector3.up*u);
+        Bead(m,.314f,.01f,.038f,ivory);Bead(m,.314f,.989f,.043f,ivory);
+        plunger=Show("Catapult compression spring",m.Finish("Tempered steel"),Metal(new Color(.144f,.214f,.32f),.64f));
+        landingStone=Mat("ImpactSlab",Color.white);
+        landingStone.mainTexture=storm.mainTexture;
+        landingStone.SetFloat("_Heavy",.46f);
+        landingSeams=Show("Star fracture on slate",SmashedSlate(),landingStone);
         var cavity=Mat("Shade",new Color(.011f,.024f,.063f,.96f));
         cavity.mainTexture=Tex(96,64,(u,v)=>Tint(Color.white,Clamp01(22*Min(Min(u,1-u),Min(v,1-v)))));
         socket=Quad("Stone recess",cavity);socket.rotation=Quaternion.Euler(90,0,0);
@@ -73,6 +77,10 @@ sealed partial class Plaza {
         BuildMagnet();glass=Mat("Breakaway",Color.white);
         window=Show("Shattered lens",LensPanes(),glass,cam.transform);
         window.localPosition=Vector3.forward*.31f;
+        secondGlass=new Material(glass);
+        secondPane=Show("Second fracture",LensPanes(13283),secondGlass,cam.transform);
+        secondPane.gameObject.layer=snowShot.gameObject.layer=8;
+        secondPane.gameObject.SetActive(false);
 
         m=new NoelCraft();
         var pastry=new Color(.776f,.351f,.096f,0);
@@ -211,8 +219,18 @@ sealed partial class Plaza {
         }
         return Show("Cast bronze bell",m.Finish("Snowdrop foundry"),SurfacePaint(Color.white,1));
     }
+    Transform curtain;
+    Material veil;
+    // Animated opaque core covers the cut, soft fringe leaves the skyline visible.
+    void DriftAcross(float age,bool snow){
+        float u=snow?InverseLerp(1.39f,1.883f,age):InverseLerp(1.278f,1.944f,age);
+        if(u<=0||u>=1)return;
+        FitGlass(curtain);curtain.gameObject.SetActive(true);
+        veil.SetFloat("_Phase",u);veil.SetFloat("_Snow",snow?1:0);
+    }
     void ResetLens(){
-        cam.cullingMask=~0;backdrop.SetFloat("_GlassOnly",0);
+        curtain.gameObject.SetActive(false);
+        secondPane.gameObject.SetActive(false);cam.cullingMask=~0;backdrop.SetFloat("_GlassOnly",0);
         Shader.SetGlobalVector("_BellPlane",Vector4.zero);Shader.SetGlobalFloat("_CreamAge",0);Shader.SetGlobalFloat("_DeepPit",0);
     }
     void ClearPranks(){
@@ -222,6 +240,7 @@ sealed partial class Plaza {
         for(int i=0;i<prankTimes.Length;i++)prankTimes[i]=-100;
         foreach(var tr in new[]{socket,plate,snowShot,window,pie,crust,cream,plunger,bell,arcFlash,powder})tr.gameObject.SetActive(false);
         foreach(var tr in antics)tr.gameObject.SetActive(false);
+        landingSeams.gameObject.SetActive(false);
         foreach(var tr in grit)tr.gameObject.SetActive(false);
         foreach(var tr in tumblers)tr.gameObject.SetActive(false);
         foreach(var tr in drops)tr.gameObject.SetActive(false);
@@ -251,8 +270,11 @@ sealed partial class Plaza {
             age=clock.Local(elapsed);
             switch(i){
                 case 0:Catapult(age,santa);break;
-                case 1:SnowLens(age);LensImpact(elapsed-clock.At(.4f),clock.length-clock.At(.4f),false);break;
-                case 12:AnticFrame(i,age,santa);LensImpact(elapsed-clock.At(1.5f),clock.length-clock.At(1.5f),true);break;
+                case 1:SnowLens(age);
+                    LensImpact(elapsed-clock.At(.4f),clock.length-clock.At(.4f),false);
+                    if(age>=.76f&&elapsed<clock.length)SecondFracture(elapsed-clock.At(.76f),clock.length-elapsed);
+                    break;
+                case 12:AnticFrame(i,age,santa);LensImpact(elapsed-clock.At(1.5f),clock.At(2.62f)-clock.At(1.5f),true);break;
                 case 2:break; // SLIP is handled by the ice and reindeer scene.
                 case 3:Custard(age,santa);break;
                 case 4:Voltage(age,santa);break;
@@ -262,6 +284,65 @@ sealed partial class Plaza {
             }
             if(elapsed>=clock.length){if(i==3)foreach(var drip in drops)drip.gameObject.SetActive(false);prankTimes[i]=-100;if(i==1||i==12)window.gameObject.SetActive(false);}
         }
+    }
+    Transform landingSeams;
+    Material landingStone;
+
+    // One fixed impact network on the square. Discontinuous cross fractures
+    // share exact vertices with the main tears, progressively wider at the seat.
+    static Mesh SmashedSlate(){
+        var v=new System.Collections.Generic.List<Vector3>();
+        var ink=new System.Collections.Generic.List<Color>();
+        var triangles=new System.Collections.Generic.List<int>();
+        Color blue=new Color(.25f,.384f,.56f),black=new Color(.012f,.017f,.036f);
+        void Tri(Vector3 a,Vector3 b,Vector3 c,Color colour){
+            int k=v.Count;
+            v.Add(a);v.Add(b);v.Add(c);
+            for(int j=0;j<3;j++){triangles.Add(k+j);ink.Add(colour);}
+        }
+        void Rip(Vector3 a,Vector3 b,float halfWidth){
+            var side=Vector3.Cross((b-a).normalized,Vector3.up)*halfWidth;
+            var u=a-side;var w=b-side*.79f;
+            Tri(u,a+side,w,black);Tri(a+side,w,b+side*.79f,black);
+            // Uneven facets catch a narrow strip of the blue sky.
+            float sky=.49f+.46f*SeedFx(v.Count);
+            Tri(u,w,u-side*(.19f+sky*.84f),Color.Lerp(blue,Color.white,sky));
+            Tri(w,w-side*.37f,u-side*.42f,blue);
+            Tri(a+side,b+side*.79f,b+side*1.18f,blue);
+        }
+        const int n=19;
+        var rays=new Vector3[n,9];
+        for(int i=0;i<n;i++){
+            float angle=(i+.35f*Signed(613+i))*PI*2/n;
+            float reach=i%3==1?.94f:1.48f+.55f*SeedFx(721+i);
+            for(int j=1;j<9;j++){
+                int k=i*42+j;
+                float bend=angle+.11f*Signed(k+992);
+                float distance=(j+.26f*Signed(k+82))*reach/8;
+                rays[i,j]=RadFx(bend)*distance;
+            }
+        }
+        for(int i=0;i<n;i++){
+            int next=(i+1)%n;
+            Tri(Vector3.zero,rays[i,1],rays[next,1],Color.Lerp(black,blue,.7f*SeedFx(453+i)));
+            for(int j=1;j<9;j++){
+                int k=i*42+j;
+                Vector3 a=rays[i,j-1],b=rays[i,j];
+                float width=(.049f-.0049f*j)*(.68f+.52f*SeedFx(k+11));
+                Rip(a,b,width);
+                if(j<4 && SeedFx(k+243)>.14f || j==5 && i%4==0)
+                    Rip(b,rays[next,j],width*.54f);
+                if(j==4||j==6){
+                    float dir=Atan2(b.z,b.x)+(j==4?1:-1)*(.31f+.55f*SeedFx(k+574));
+                    var split=b+RadFx(dir)*.128f;
+                    Rip(b,split,width*.66f);
+                    Rip(split,split+RadFx(dir-.28f)*(.14f+.24f*SeedFx(k+782)),width*.34f);
+                }
+            }
+        }
+        var mesh=new Mesh{name="Spalled slate and split cobbles"};
+        mesh.SetVertices(v);mesh.SetColors(ink);mesh.SetTriangles(triangles,0);
+        return mesh;
     }
     void Catapult(float t,Nicholas santa){
         float s=t-.16f;
@@ -279,41 +360,56 @@ sealed partial class Plaza {
         plunger.position=launchPoint;
         plunger.localScale=new Vector3(1,Max(.01f,length),1);
         socket.position=launchPoint+Vector3.down*.009f;
+        // Match the hip contact in Nicholas' catapult pose. The launch pad
+        // is already retracted and the stone stays cracked until he gets up.
+        var landing=new Vector3(-.47f,.007f,-.074f);
+        float impact=t-.83f;
+        bool broken=impact>=0&&t<1.49f;
+        if(broken&&!landingSeams.gameObject.activeSelf)GroundHit(landing,.92f);
+        landingSeams.gameObject.SetActive(broken);
+        if(broken){
+            landingSeams.position=landing;
+            landingSeams.localScale=Vector3.one*(.17f+.83f*StepAt(impact,0,.089f));
+            landingStone.SetFloat("_Elapsed",impact*2.5f);
+            landingStone.SetColor("_Tint",Tint(Color.white,1-StepAt(t,1.25f,1.49f)));
+        }
         for(int j=0;j<grit.Length;j++){
             var tr=grit[j];
-            float u=s-.045f*SeedFx(j),r=SeedFx(153+j);
-            bool airborne=u>0&&u<.759f;
+            float u=(broken?impact:s)-.026f*SeedFx(j),r=SeedFx(153+j);
+            bool airborne=u>0&&u<(broken?.444f:.595f)&&t<1.49f;
             tr.gameObject.SetActive(airborne);
             if(!airborne)continue;
-            var p=launchPoint+RadFx(2.4f*j)*(.49f+.62f*u)+Vector3.left*(.51f*u);
-            p.y+=Max(0,u*(2.03f+2.61f*r-7.64f*u));
+            var p=broken?landing+RadFx(2.4f*j)*(.34f+u*(1.65f+1.1f*r)):
+                launchPoint+RadFx(2.4f*j)*(.49f+.62f*u)+Vector3.left*(.51f*u);
+            p.y+=Max(0,u*(2.03f+2.61f*r-(broken?12.6f:7.64f)*u));
             tr.SetPositionAndRotation(p,Quaternion.Euler(310*u+71*j,591*u+43*j,97*j-391*u));
-            tr.localScale=Vector3.one*((.48f+.65f*r)*EaseFx(.758f,.489f,u));
+            tr.localScale=Vector3.one*((.48f+.65f*r)*(broken?EaseFx(.44f,.248f,u):EaseFx(.59f,.46f,u)));
             haze.Dot(p,.413f,Tint(Color.white,.147f*EaseFx(.42f,.001f,u)));
         }
         for(int wave=0;wave<2;wave++){
             float u=t-(wave==0?.16f:.83f);if(u<0||u>.57f)continue;
-            var origin=launchPoint-Vector3.right*(wave*.49f);
+            var origin=wave==0?launchPoint:landing;
             for(int j=0;j<123;j++){
                 float a=j*2.4f,q=SeedFx(j),speed=1.43f+2.31f*q;
                 var b=origin+RadFx(a)*(.32f+u*speed);
                 b.y+=Max(0,u*((1.47f+3.34f*SeedFx(j+9))*(wave==0?1:.69f)-8.3f*u));
                 float fade=EaseFx(.57f,.061f,u);
-                sparks.Dot(b,.031f+.07f*q,Tint(Color.white,fade));
-                if(j%5==0)haze.Dot(b,.59f,Tint(Ice,.125f*fade));
+                if(wave==0)sparks.Dot(b,.031f+.07f*q,Tint(Color.white,fade));
+                if(j%5==0)haze.Dot(b,.59f,Tint(wave==0?Ice:new Color(.66f,.74f,.86f),.125f*fade));
             }
         }
     }
     void SnowLens(float t){
-        float s=t-.4f;
+        bool second=t>=.503f;
+        float s=t-(second?.76f:.4f);
         snowShot.gameObject.SetActive(s<0);
-        const float x=.579f,y=.606f;
-        powder.gameObject.SetActive(s>=0&&s<.793f);
+        float x=second?.338f:.579f,y=second?.523f:.606f;
+        powder.gameObject.SetActive(s>=0&&s<.42f);
         if(s<0){
-            float u=t/.4f;
-            var p=Vector3.Lerp(new Vector3(-1.96f,3.32f,6.5f),cam.ViewportToWorldPoint(new Vector3(x,y,.526f)),u);
+            float u=1+s/(second?.257f:.4f);
+            var p=Vector3.Lerp(new Vector3(second?2.53f:-1.96f,second?2.29f:3.32f,6.5f),cam.ViewportToWorldPoint(new Vector3(x,y,.526f)),u);
             p.y-=.055f*Sin(u*PI);
-            p.x+=.854f*Sin(u*PI);
+            p.x+=(second?-.52f:.854f)*Sin(u*PI);
             snowShot.SetPositionAndRotation(p,Quaternion.Euler(584*u,-234*u,0));
             for(int i=0;i<80;i++){
                 float q=Repeat(SeedFx(i)+t*3,1);
@@ -322,11 +418,11 @@ sealed partial class Plaza {
             }
             return;
         }
-        if(s>=.82f)return;
+        if(s>=.42f)return;
         
         
         
-        float fade=SmoothStep(1,0,(s-.49f)/.33f);
+        float fade=second?SmoothStep(1,0,(s-.16f)/.25f):SmoothStep(1,0,(s-.035f)/.068f);
         FitGlass(powder);
         snowDust.SetVector("_FacePrint",new Vector4(x,y,0,0));
         snowDust.SetFloat("_SheetAspect",cam.aspect);
@@ -478,6 +574,7 @@ sealed partial class Plaza {
         }
     }
     void Blizzard(float t,Nicholas santa){
+        DriftAcross(t,true);
         float wind=SmoothStep(0,1,t/.122f)*SmoothStep(1,0,(t-.735f)/.184f);
 
         for(int j=0;j<tumblers.Length;j++){
@@ -520,7 +617,6 @@ sealed partial class Plaza {
     void Clang(float t,Nicholas santa){
         float s=t-.3f;
         bell.gameObject.SetActive(t<1.827f);
-        var crown=santa.Face+new Vector3(0,.225f,.115f);
         if(!rang){ringPoint=new Vector3(santa.center.x,1.05f,santa.center.z-.078f);rang=s>=0;}
         if(t<1.827f){
             float u=Max(0,s),kick=EaseFx(.37f,.519f,t)*EaseFx(1.28f,1.012f,t);
@@ -539,19 +635,6 @@ sealed partial class Plaza {
             if(t>.18f&&t<1.43f){
                 Vector3 n=bell.up;
                 Shader.SetGlobalVector("_BellPlane",new Vector4(n.x,n.y,n.z,-Vector3.Dot(n,p)-.026f));
-            }
-        }
-        // Faint, offset trails wobble with the crown while he regains his balance.
-        if(t>1.29f&&t<1.831f){
-            float power=EaseFx(1.29f,1.384f,t)*EaseFx(1.831f,1.734f,t);
-            for(int i=0;i<2;i++){
-                var p=crown;
-                for(int k=0;k<=36;k++){
-                    float u=k/36f,a=14*s+PI*i-4.67f*u;
-                    var end=crown+RadFx(a)*(.32f+.12f*u)+Vector3.up*(.147f+.104f*i+.083f*Sin(a+.53f));
-                    if(k>0)lines.Line(p,end,.016f*Sin(PI*u),Tint(new Color(1,.89f,.57f),.93f*power));
-                    p=end;
-                }
             }
         }
         if(s<0||s>1.17f)return;

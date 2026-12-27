@@ -23,14 +23,14 @@ Shader "North/VelvetLight" {
  float4 _BellPlane;float _Fabric,_LooseCollar,_Metal,_DeepPit,_CreamAge;
  float _PlazaRime;float4 _Tint, _Weather, _Stain, _BrowXYZ;
  struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 w:TEXCOORD1; float3 n:TEXCOORD2; float4 t:TEXCOORD3; float2 sock:TEXCOORD4;float3 rest:TEXCOORD5;};
- float4 _Costume;
+ float4 _Costume,_SockGain;
  float4x4 _SockL,_SockR;
- float4x4 _HeadFrame;float4 _Animal;float _Stride;
+ float4x4 _HeadFrame;float4 _Animal;float _Stride,_HoofLift;
  V vert(appdata_full v) {
  if(_Animal.w>0){
     float3 foot=v.vertex.xyz;
     float4 w=mul(unity_ObjectToWorld,v.vertex);
-    float wgt=1-smoothstep(.04,.32,w.y);
+    float wgt=1-smoothstep(.04,.32,w.y-_HoofLift);
     float phase=_Stride+3.14159*step(0,foot.x*foot.z);
     w.y+=wgt*.054*max(0,sin(phase));
     w.xyz+=wgt*.073*cos(phase)*normalize(unity_ObjectToWorld._m02_m12_m22);
@@ -68,11 +68,11 @@ Shader "North/VelvetLight" {
         }
         o.n=normalize(lerp(o.n,float3(0,0,-1),pressure*.46));
     }
-    if(_Costume.w>.0001){
+    if(_Costume.w>.0001 && o.rest.y<.334){
         float3 a=mul(_SockL,float4(o.w,1)).xyz,b=mul(_SockR,float4(o.w,1)).xyz;
-        float useR=step(dot(b,b),dot(a,a));
+        float useR=step(0.,o.rest.x);
         float3 local=lerp(a,b,useR);
-        float m=(1-smoothstep(.061,.123,local.y))*(1-smoothstep(.258,.33,length(local)))*_Costume.w;
+        float m=(1-smoothstep(.061,.123,local.y))*(1-smoothstep(.258,.33,length(local)))*lerp(_SockGain.x,_SockGain.y,useR);
         float3 shift=-m*local*float3(.25,.13,.16);
         o.w+=lerp(mul(shift,(float3x3)_SockL),mul(shift,(float3x3)_SockR),useR);
         o.sock=float2(m,local.y+.73*local.z);

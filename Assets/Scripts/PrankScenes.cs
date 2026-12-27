@@ -6,7 +6,6 @@ namespace Northlight {
 sealed partial class Plaza {
     // Props use the animated joints from the same frame as the skin. The few
     // points that leave the actor are latched at impact, in world space.
-    static readonly float[] prankEnd={1.5f,1.25f,1.25f,1.25f,1.25f,1.25f,1.85f,1.9f,1.9f,2.25f,2.15f,2f,2.55f};
     readonly Transform[] antics=new Transform[6];
     Transform runner,gallopShade,antlerTie,pool,gumball,film,pane,powder;
     readonly Transform[] furrows=new Transform[2],boxes=new Transform[6],groundings=new Transform[6];
@@ -49,6 +48,10 @@ sealed partial class Plaza {
         var foil=Mat("NoelFoil",Color.white);
         var shade=Mat("Shade",new Color(.014f,.013f,.067f,.91f));shade.mainTexture=Glow(12);
         snowDust=Mat("BreathGlass",Color.white);snowDust.SetFloat("_Powder",1);
+        veil=Mat("Spindrift",Color.white);
+        veil.mainTexture=storm.mainTexture;
+        curtain=GlassLayer("Foreground drift",veil,cam.transform);
+        curtain.gameObject.SetActive(false);
         powder=GlassLayer("Powder flecks",snowDust,cam.transform);
         glassFog=Mat("BreathGlass",Color.white);
         pane=GlassLayer("Condensation and hand prints",glassFog,antics[5]);
@@ -148,7 +151,7 @@ sealed partial class Plaza {
         }
     }
     void AnticFrame(int i,float t,Nicholas santa){
-        bool live=t<prankEnd[i];
+        bool live=t<WinterAct.Get(i+30).span;
         antics[i-7].gameObject.SetActive(live);
         if(!live){
             // A queued skating gag can take over on the very frame the
@@ -401,7 +404,7 @@ sealed partial class Plaza {
                 sparks.Dot(p,.028f+.055f*r,Tint(Color.white,.76f*mist));
             }
         }
-        float spread=EaseFx(0,.199f,t),fade=EaseFx(2.14f,1.84f,t);
+        float spread=EaseFx(0,.199f,t),fade=EaseFx(2.65f,1.79f,t);
         sticky.SetColor("_Tint",Tint(maple,fade));
         pool.position=new Vector3(0,.001f,-.069f);
         pool.localScale=new Vector3(spread,spread,spread);

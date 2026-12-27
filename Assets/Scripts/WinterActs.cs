@@ -27,9 +27,9 @@ internal sealed class WinterAct {
     }
     public static readonly WinterAct[] Acts={
         new WinterAct(1,"下雪","SNOW","大雪扑面","for a snow squall",1.48f,2.86f),
-        new WinterAct(42,"撞屏","SPLAT","让他一头撞上玻璃","to squish Santa",2.55f,4.32f),
+        new WinterAct(42,"撞屏","SPLAT","让他一头撞上玻璃","to squish Santa",3.50f,5.82f),
         new WinterAct(0,"爆竹","BANG","炸他一脸灰","to pop a firecracker",1.42f,1.42f),
-        new WinterAct(31,"地震","QUAKE","地裂开，他掉进深渊","to split the ground",2.15f,3.85f),
+        new WinterAct(31,"地震","QUAKE","地裂开，他掉进深渊","to split the ground",2.83f,5.05f),
         new WinterAct(2,"跳跃","JUMP","落地震裂广场","to crack the ice",1.33f,3.15f),
         new WinterAct(41,"泡泡糖","BUBBLE","吹破大泡泡","to pop the gum",2.0f,3.34f),
         new WinterAct(30,"冰雹","HAIL","砸得他抱头蹲下","for a hailstorm",3.30f,5.28f),
@@ -46,8 +46,8 @@ internal sealed class WinterAct {
         new WinterAct(7,"弹飞","LAUNCH","踩中弹簧飞上天","to launch Santa",1.5f,3.87f),
         new WinterAct(37,"喷嚏","ACHOO","喷嚏吹飞礼盒和小鹿","to make him sneeze",1.9f,3.18f),
         new WinterAct(33,"静电","STATIC","电得胡子炸开","for a fuzzy beard",1.64f,2.95f),
-        new WinterAct(40,"糖浆","STICKY","黏住两只靴子","to glue his boots",2.15f,3.53f),
-        new WinterAct(8,"砸屏","SMASH","雪球砸裂玻璃","to crack the glass",1.2f,3.05f),
+        new WinterAct(40,"糖浆","STICKY","黏住两只靴子","to glue his boots",2.85f,4.63f),
+        new WinterAct(8,"砸屏","SMASH","连躲两颗雪球，玻璃接连碎裂","to crack the glass",1.2f,3.05f),
         new WinterAct(35,"大雪球","SNOWBALL","卷着他打滚","to roll Santa up",2.15f,3.68f)
     };
     static readonly WinterAct rescue=new WinterAct(3,"救援","SAVE","恢复正常","to rescue Santa",1.25f);

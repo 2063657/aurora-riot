@@ -7,7 +7,7 @@ using static Northlight.Art;
 
 namespace Northlight {
 public sealed class Stage:MonoBehaviour {
-    public const string Version="v0.1.44";
+    public const string Version="v0.1.45";
     bool portrait,expressions,sideView,reachTest,handStudio,handDemo;float handStart;float portraitStart;
     MotionCamera motion;
     bool cameraProof;
@@ -85,12 +85,12 @@ public sealed class Stage:MonoBehaviour {
         void S(float t,string fx,float v,float impact=0)=>stings.Add((time+clock.At(t),fx,v,impact,false));
         void V(float t,string line)=>stings.Add((time+clock.At(t),line,.53f,0,true));
         switch(i){
-            case 7:S(.11f,"Rock",.44f,.52f);V(.18f,"GoingUp");S(.21f,"Whoosh",.62f);S(.87f,"Collision",.67f,.81f);break;
-            case 8:S(.04f,"Whoosh",.43f);S(.398f,"Shards",.79f,1.37f);S(.58f,"Collision",.39f,.5f);S(.83f,"Shards",.24f);V(.46f,"Oops");break;
+            case 7:S(.11f,"Rock",.44f,.52f);V(.18f,"GoingUp");S(.21f,"Whoosh",.62f);S(.83f,"Collision",.67f,.81f);break;
+            case 8:S(.04f,"Whoosh",.43f);S(.398f,"Shards",.79f,1.37f);S(.54f,"Whoosh",.5f);S(.757f,"Collision",.56f,.8f);S(.758f,"Shards",.74f,1.08f);V(.84f,"Oops");break;
             case 9:S(.03f,"Frost",.42f);V(.42f,"Brakes");S(1.24f,"Squeak",.39f,.36f);S(1.56f,"Collision",.66f,.98f);V(1.64f,"Oof");break;
             case 10:S(0,"Whoosh",.31f);S(.28f,"Squelch",.76f,.45f);V(.47f,"Beard");break;
             case 11:S(.15f,"Arc",.65f,.81f);S(.23f,"Meteor",.38f,.73f);V(.32f,"Eek");S(.755f,"Arc",.73f,1.14f);S(.79f,"Meteor",.52f,.71f);V(.88f,"Yikes");break;
-            case 12:S(0,"GaleHit",.64f);V(.32f,"Coat");S(.68f,"Whoosh",.46f,.57f);S(.94f,"Collision",.39f,.86f);S(1.64f,"Whoosh",.29f);break;
+            case 12:S(0,"GaleHit",.64f);V(.32f,"Coat");S(.68f,"Whoosh",.46f,.57f);S(.94f,"Collision",.39f,.86f);S(1.48f,"Whoosh",.44f);break;
             case 13:S(.03f,"Whoosh",.23f);for(int j=0;j<5;j++){
                     float tap=.30f+.187f*j;
                     S(tap,"Bronze",.43f+.018f*j,.46f+.095f*j);
@@ -98,21 +98,21 @@ public sealed class Stage:MonoBehaviour {
                 }
                 S(1.21f,"Whoosh",.54f);V(1.36f,"MyHead");break;
             case 30:S(0,"Hail",.51f);V(.14f,"NotAgain");S(1.18f,"Hail",.46f);S(2.36f,"Collision",.68f,.87f);break;
-            case 31:S(.07f,"Rock",.75f,.93f);V(.41f,"Ground");S(.49f,"Collision",.37f,.84f);S(.25f,"Rock",.5f,1.32f);S(.91f,"Rock",.53f,1.23f);S(1.22f,"Collision",.59f,1.72f);S(1.50f,"Rock",.55f,1.53f);V(1.68f,"Oof");break;
+            case 31:S(.07f,"Rock",.75f,.93f);V(.41f,"Ground");S(.49f,"Collision",.37f,.84f);S(.25f,"Rock",.5f,1.32f);S(.91f,"Rock",.53f,1.23f);S(1.22f,"Collision",.59f,1.72f);S(1.50f,"Rock",.55f,1.53f);V(1.95f,"Oof");break;
             case 32:V(.01f,"LookOut");S(.08f,"Avalanche",.68f);S(.5f,"Frost",.47f,.61f);S(.86f,"Collision",.6f,.8f);V(1.34f,"Shiver");S(1.68f,"Frost",.32f);break;
             case 33:S(.25f,"Arc",.44f,.24f);V(.37f,"Yikes");S(.79f,"Arc",.46f,.52f);S(1.04f,"Snap",.39f);S(1.17f,"Pop",.3f,.72f);break;
             case 34:S(.18f,"Whoosh",.28f);S(.34f,"Popping",.58f);S(.44f,"Pop",.33f,.35f);V(.48f,"Seriously");S(.86f,"Popping",.42f);S(1.54f,"Pop",.49f,.46f);break;
             case 35:S(0,"Roll",.69f);S(.4f,"Collision",.54f,.54f);V(.46f,"Whoa");S(1.43f,"Shards",.54f,.79f);break;
-            case 36:S(.07f,"Arc",.41f);V(.21f,"LetGo");S(.95f,"Snap",.63f);S(1,"Whoosh",.53f);S(1.39f,"Collision",.68f,1.04f);break;
+            case 36:S(.07f,"Arc",.41f);V(.21f,"LetGo");S(.67f,"Whoosh",.33f);S(.944f,"Whoosh",.53f);S(1.184f,"Snap",.54f);S(1.422f,"Collision",.68f,1.04f);break;
             case 37:S(.19f,"Whoosh",.18f);V(.64f,"Achoo");S(1.06f,"GaleHit",.32f,.59f);break;
             case 38:S(.07f,"Hooves",.61f);S(.39f,"Bell",.41f);V(.48f,"HangOn");S(.92f,"Frost",.44f);S(1.09f,"Hooves",.47f);S(1.43f,"Collision",.45f,.96f);break;
             case 39:for(int n=0;n<6;n++)S(.211f+n*.179f,"Collision",.12f+.038f*n);
                 V(.52f,"ComeOn");S(1.46f,"Rock",.48f,.84f);S(1.64f,"Collision",.5f);break;
             case 40:S(.12f,"Squelch",.45f);V(.15f,"Stuck");S(.74f,"Squelch",.51f);
-                S(1.1f,"Squeak",.51f);S(1.42f,"Collision",.65f,.74f);break;
+                S(1.1f,"Squeak",.51f);S(1.42f,"Collision",.65f,.74f);S(2.288f,"Pop",.18f);S(2.453f,"Pop",.22f);break;
             case 41:S(.165f,"Squeak",.31f);S(.975f,"Pop",.56f,.45f);V(1.11f,"Muffled");S(1.39f,"Squelch",.36f);break;
             case 42:for(int j=0;j<4;j++)S(j*.33f,"Whoosh",.27f+.064f*j);
-                S(1.45f,"Whoosh",.46f);S(1.49f,"Squelch",.51f,.43f);S(1.5f,"Collision",.59f);S(1.50f,"Shards",.66f,.94f);V(1.57f,"Oof");S(2,"Squeak",.52f);break;
+                S(1.45f,"Whoosh",.46f);S(1.49f,"Squelch",.51f,.43f);S(1.5f,"Collision",.59f);S(1.50f,"Shards",.66f,.94f);V(1.57f,"Oof");S(2,"Squeak",.52f);S(2.62f,"Collision",.21f);break;
         }
     }
     void TimedHits(){
@@ -144,38 +144,38 @@ public sealed class Stage:MonoBehaviour {
         void Chat(int i,int id)=>Trigger(new Visitor{type="chat",name=names[i],icon=i,effect=id});
         switch(proofFrame){
             case 7:Chat(0,42);break;
-            case 144:Chat(1,31);break;
-            case 267:Chat(2,11);break;
-            case 367:Chat(3,40);break;
-            case 480:Chat(0,36);break;
-            case 586:Chat(1,13);break;
-            case 693:Chat(2,8);break;
-            case 792:Chat(3,41);break;
-            case 900:Chat(0,9);break;
-            case 1014:Chat(1,38);break;
-            case 1127:Chat(2,34);break;
-            case 1269:Chat(3,1);break;
-            case 1362:Chat(0,0);break;
-            case 1412:Chat(1,2);break;
-            case 1514:Chat(2,39);break;
-            case 1625:Chat(3,33);break;
-            case 1721:Chat(0,10);break;
-            case 1817:Chat(1,30);break;
-            case 1983:Chat(2,12);break;
-            case 2144:Chat(3,35);break;
-            case 2262:Chat(0,37);break;
-            case 2365:Chat(1,7);break;
-            case 2489:Chat(2,32);break;
-            case 2611:Like(0,4);break;
-            case 2641:Like(0,1);break;
-            case 2722:Like(1,3);Like(2,4);Like(3,3);Trigger(new Visitor{type="like",name="",count=30});break;
-            case 2748:Like(0,5);break;
-            case 3010:Trigger(new Visitor{type="gift",name=names[0],icon=0,effect=4});break;
-            case 3203:Trigger(new Visitor{type="gift",name=names[1],icon=1,effect=5});break;
-            case 3400:Trigger(new Visitor{type="gift",name=names[2],icon=2,effect=6});break;
-            case 3588:Trigger(new Visitor{type="gift",name=names[2],icon=2,effect=2});break;
-            case 3778:Trigger(new Visitor{type="gift",name=names[0],icon=0,effect=0});break;
-            case 4012:Trigger(new Visitor{type="gift",name=names[1],icon=1,effect=1});break;
+            case 189:Chat(1,31);break;
+            case 348:Chat(2,11);break;
+            case 448:Chat(3,40);break;
+            case 594:Chat(0,36);break;
+            case 700:Chat(1,13);break;
+            case 807:Chat(2,8);break;
+            case 906:Chat(3,41);break;
+            case 1014:Chat(0,9);break;
+            case 1128:Chat(1,38);break;
+            case 1241:Chat(2,34);break;
+            case 1383:Chat(3,1);break;
+            case 1476:Chat(0,0);break;
+            case 1526:Chat(1,2);break;
+            case 1628:Chat(2,39);break;
+            case 1739:Chat(3,33);break;
+            case 1835:Chat(0,10);break;
+            case 1931:Chat(1,30);break;
+            case 2097:Chat(2,12);break;
+            case 2258:Chat(3,35);break;
+            case 2376:Chat(0,37);break;
+            case 2479:Chat(1,7);break;
+            case 2603:Chat(2,32);break;
+            case 2725:Like(0,4);break;
+            case 2755:Like(0,1);break;
+            case 2836:Like(1,3);Like(2,4);Like(3,3);Trigger(new Visitor{type="like",name="",count=30});break;
+            case 2862:Like(0,5);break;
+            case 3124:Trigger(new Visitor{type="gift",name=names[0],icon=0,effect=4});break;
+            case 3317:Trigger(new Visitor{type="gift",name=names[1],icon=1,effect=5});break;
+            case 3514:Trigger(new Visitor{type="gift",name=names[2],icon=2,effect=6});break;
+            case 3702:Trigger(new Visitor{type="gift",name=names[2],icon=2,effect=2});break;
+            case 3892:Trigger(new Visitor{type="gift",name=names[0],icon=0,effect=0});break;
+            case 4126:Trigger(new Visitor{type="gift",name=names[1],icon=1,effect=1});break;
         }
     }
     int proofIndex,proofFrame;
@@ -216,7 +216,7 @@ public sealed class Stage:MonoBehaviour {
         cameraProof=proof!=null && System.Array.IndexOf(args,"-cameraCheck")>=0;
         if(proof==null&&System.Array.IndexOf(args,"-riotDemo")<0&&System.Array.IndexOf(args,"-faceAction")<0)demo=false;
         reachTest=reachTest&&proof!=null;
-        bridge=new Bridge(!cameraProof&&(reachTest||handStudio&&proof!=null)?15115:(proof!=null?15145:15199));
+        bridge=new Bridge(!cameraProof&&(reachTest||handStudio&&proof!=null)?15115:(proof!=null?15145:15201));
         motion=new MotionCamera(bridge,cameraProof);
         if(proof==null){
             PortraitWindow();
@@ -228,9 +228,9 @@ public sealed class Stage:MonoBehaviour {
 #endif
         }
         if(proof!=null && !recording && !handStudio && !cameraProof && !reachTest && !sweep){
-            for(int k=9;k<shots.Length;k++)shots[k]+=k<15?2:k<75?4:6.5f;
+            for(int k=9;k<shots.Length;k++)shots[k]+=k<15?2:k<75?4:8f;
         }
-        if(proof!=null){Directory.CreateDirectory(proof);if(recording){Time.captureFramerate=30;chimes.Offline(reel?144:11);}StartCoroutine(Capture());}
+        if(proof!=null){Directory.CreateDirectory(proof);if(recording){Time.captureFramerate=30;chimes.Offline(reel?148:11);}StartCoroutine(Capture());}
         startFPS=Time.realtimeSinceStartup;
         Debug.Log("NORTH START "+Version+" "+Screen.width+" x "+Screen.height+" "+SystemInfo.graphicsDeviceName);
     }
@@ -258,7 +258,7 @@ public sealed class Stage:MonoBehaviour {
                     if(proofIndex==5){english=true;SwitchView();}
                     if(proofIndex==7)clean=true;
                 }
-                if(proofIndex==shots.Length||proofFrame>=(reel?4320:315)){if(recording)chimes.Save(proof);Debug.Log($"NORTH LEGS invalid={santa.invalidKnees} max={santa.maxFlex:F1} ankle={santa.maxAnkle:F1}");Debug.Log("NORTH FINISH");Application.Quit();yield break;}
+                if(proofIndex==shots.Length||proofFrame>=(reel?4440:315)){if(recording)chimes.Save(proof);Debug.Log($"NORTH LEGS invalid={santa.invalidKnees} max={santa.maxFlex:F1} ankle={santa.maxAnkle:F1}");Debug.Log("NORTH FINISH");Application.Quit();yield break;}
             }
         }
     }

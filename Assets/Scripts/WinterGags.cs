@@ -18,7 +18,8 @@ sealed partial class Plaza {
         driftBall,ballShade;
     Texture2D frostNoise;
     Material snowCrustMat,iceStone,slabSurface,pondSurface,brassPaint,gagShade,scatterShade;
-    Scatter hailBatch,slateBatch,snowBatch,cornBatch;
+    Scatter hailBatch,slateBatch,snowBatch;
+    readonly Scatter[] cornBatch=new Scatter[4];
     static readonly Color unlitWhite=new Color(1,1,1,.22f);
     static readonly Color signalRed=new Color(.89f,.028f,.044f,.24f);
     static float StepAt(float t,float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
@@ -354,7 +355,8 @@ sealed partial class Plaza {
         bed.uv=new Vector2[4];
         Show("Unlit foundation",bed,slabSurface,winterRoots[1]);
     }
-    void Fault(float t){Shader.SetGlobalFloat("_DeepPit",1);
+    void Fault(float t){Shader.SetGlobalFloat("_DeepPit",t<1.55f?1:0);
+        DriftAcross(t,false);
         float slide=faultSlide,visibility=faultVisibility;
         slabSurface.mainTexture=backdrop.mainTexture;
         slabSurface.SetFloat("_Aspect",cam.aspect);slabSurface.SetFloat("_Open",slide);
