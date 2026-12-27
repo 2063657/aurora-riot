@@ -341,7 +341,7 @@ sealed class Hud {
         GUI.color=Color.Lerp(alloy[k],Color.white,.42f);GUI.Label(rect,"TOP "+(k+1),rank);
         GUI.color=Color.white;GUI.matrix=old;
     }
-    void Podium(float cx,bool danger,float assist){
+    void Podium(float cx,float lift){
         float gap=land?350:296;
         for(int k=2;k>=0;k--){
             float x=cx+(k==0?0:k==1?-gap:gap),y=k==0?140:171,d=k==0?202:168;
@@ -357,7 +357,7 @@ sealed class Hud {
             float rx=x-(k==0?119:94),ry=y-(k==0?43:51);
             Picture(Enamel(k),Box(rx,ry+4,110,43),navy);
             Picture(Enamel(k),Box(rx,ry,110,43),Color.white);
-            Rank(k,cx+.8f*(rx-cx),96+.8f*ry);
+            Rank(k,cx+.8f*(rx-cx),96+.8f*ry-lift);
             float py=k==0?238:259; Picture(Enamel(k),Box(x,py+6,263,74),navy);
             Picture(Enamel(k),Box(x,py,263,74),Color.white);
             Text(e==null?(en?"Join in":"等你上榜"):"@"+e.name,x,py-1,35,ivory,239,false);
@@ -384,13 +384,25 @@ sealed class Hud {
         var point=new Vector2(mouse.x/unit,(Screen.height-mouse.y)/unit);
         for(int i=0;i<hits.Length;i++)if(hits[i].Contains(point))return i;return -1;
     }
-    public void Show(float t,bool clean,bool eng,bool demo,int title,Visitor[] slots,float[] life,float assist,bool live,bool feed,bool muted,float fps){
+    public void Show(float t,bool clean,bool eng,bool demo,int title,Visitor[] slots,float[] life,float assist,bool live,bool feed,bool muted,float fps,int paneActor,float podiumLift){
         en=eng;clock=t;
         unit=Screen.height/1920f; w=Screen.width/unit;land=w>1920;
         Matrix4x4 old=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(unit,unit,1));
         float cx=w*.5f;
-        GUIUtility.ScaleAroundPivot(new Vector2(.8f,.8f),new Vector2(cx,480));
-        Podium(cx,false,assist);
+        if(paneActor>=0){
+            foreach(var v in slots)if(v!=null&&v.type=="chat"&&v.effect==paneActor){
+                VisitorBadge(v,0);
+                break;
+            }
+            GUI.matrix=old;
+            return;
+        }
+        if(podiumLift<1){
+            GUIUtility.ScaleAroundPivot(new Vector2(.8f,.8f),new Vector2(cx,480));
+            float shift=421*podiumLift;
+            GUI.matrix*=Matrix4x4.Translate(Vector3.down*(shift/.8f));
+            Podium(cx,shift);
+        }
         GUI.matrix=Matrix4x4.Scale(new Vector3(unit,unit,1));
         float latest=t-4.6f;int activeCmd=-1,activeGift=-1;float sent=t-9;
         for(int i=0;i<3;i++)if(slots[i]!=null){

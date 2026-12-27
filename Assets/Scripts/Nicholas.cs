@@ -164,7 +164,7 @@ sealed partial class Nicholas {
         if(stunt<0 && eventKind==1)powder=Max(powder,Beat(t-eventStart,0,2.07f,5.36f,6.21f));
         if(stunt==32)powder=Max(powder,Beat(age,.49f,.7f,1.51f,2.31f)*(1-.65f*Beat(age,.64f,.79f,1.32f,1.49f)));
         if(stunt==35)powder=Max(powder,.8f*Beat(age,.45f,.68f,1.62f,2.12f));
-        if(stunt==30)powder=Max(powder,.62f*Beat(age,.14f,.65f,1.45f,2.03f));
+        if(stunt==30)powder=Max(powder,.62f*Beat(age,.14f,.65f,2.7f,3.28f));
         float smudge=Beat(t-puffAt,0,.04f,.6f,1.04f);
         suit.SetVector(stainId,new Vector4(soot,powder,smudge,0));
     }

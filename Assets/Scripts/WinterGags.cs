@@ -9,9 +9,9 @@ sealed partial class Plaza {
     int winterId=-1;
     float winterStart,winterDuration;
     bool winterHit;
-    Vector3 hailContact,spillOrigin;
-    readonly Vector3[] hailMarks=new Vector3[3];
-    readonly bool[] hailBroke=new bool[3];
+    Vector3 hailContact;
+    readonly Vector3[] hailMarks=new Vector3[7];
+    readonly bool[] hailBroke=new bool[7];
     readonly Transform[] winterRoots=new Transform[7];
     readonly Transform[] slidingStones=new Transform[2],drifts=new Transform[3];
     Transform hailer,driftShadow,slipIce,brakeDeer,hoofPrint,carton,cartonShade,
@@ -157,6 +157,8 @@ sealed partial class Plaza {
         }
     }
     void ClearWinterGags(){
+        RestoreFloor();
+        Shader.SetGlobalFloat("_DeepPit",0);
         Shader.SetGlobalFloat("_PlazaRime",0);
         if(winterId==9){deer.gameObject.SetActive(true);deerContact.gameObject.SetActive(true);}
         foreach(var scene in winterRoots)scene.gameObject.SetActive(false);
@@ -189,17 +191,17 @@ sealed partial class Plaza {
         return 0;
     }
     void HailShower(float t,Nicholas santa){
-        // Three staggered volleys. Each clump breaks around the hat, not
+        // Seven staggered volleys. Each clump breaks around the hat, not
         // through it. The last, heavier stone has a separate shattering pass.
         float width=Max(1.64f,cam.aspect*2.75f);
-        for(int j=0;j<396;j++){
+        for(int j=0;j<672;j++){
             float layer=SeedFx(701+j),q=SeedFx(1424+j);
             float z=Lerp(-2.74f,2.91f,layer);
             float x=width*(1+z/6)*Signed(j+3461);
             float r=(.018f+.051f*q*q)*(layer<.29f?1.22f:1);
             if(z<0&&Abs(x)<.39f)r*=.47f;
             float v=14+8*SeedFx(536+j);
-            float age=t-(.157f+.276f*(j%3)+.235f*SeedFx(j+2371));
+            float age=t-(.157f+.304f*(j%7)+.235f*SeedFx(j+2371));
             if(age<-.53f||age>.84f)continue;
             float bounce=2.3f+3.6f*SeedFx(1801+j);
             float y=age<0?-age*(v+age*6):Bounce(age,bounce,22);
@@ -224,9 +226,9 @@ sealed partial class Plaza {
                 }
             }
         }
-        for(int volley=0;volley<3;volley++){
-            var anchor=volley==0?santa.Left:volley==1?santa.Right:santa.HatTop;
-            float a=t-.204f-.279f*volley;
+        for(int volley=0;volley<hailMarks.Length;volley++){
+            var anchor=volley%3==0?santa.Left:volley%3==1?santa.Right:santa.HatTop;
+            float a=t-.204f-.304f*volley;
             if(a<-.21f||a>.472f)continue;
             if(a<0){
                 var core=anchor+new Vector3(-4.47f*a,16*(-a)+.096f,-.036f);
@@ -244,7 +246,7 @@ sealed partial class Plaza {
                 haze.Dot(anchor,.79f,Tint(Color.white,.71f*(1-StepAt(a,.023f,.19f))));
             }
         }
-        float hit=t-1.13f;
+        float hit=t-2.38f;
         if(!winterHit){
             hailContact=santa.HatTop+Vector3.up*.208f;
             if(hit>=0){winterHit=true;Burst(hailContact,Ice,52,1.6f);GroundHit(Vector3.zero,.93f);}
@@ -353,25 +355,14 @@ sealed partial class Plaza {
         Show("Unlit foundation",bed,slabSurface,winterRoots[1]);
     }
     void Fault(float t){Shader.SetGlobalFloat("_DeepPit",1);
-        // A fast rupture, a delayed second jolt and dust settling over the
-        // open crack. Fade the remaining damage without rewinding the stones.
-        float rupture=StepAt(t,.074f,.79f),second=StepAt(t,1.217f,1.32f);
-        float visibility=1-StepAt(t,1.77f,2.142f);
-        float shake=GateAt(t,.03f,.21f,1.37f,1.91f);
-        float slide=rupture*(.833f+.167f*second+.035f*Sin(t*51)*shake);
+        float slide=faultSlide,visibility=faultVisibility;
         slabSurface.mainTexture=backdrop.mainTexture;
         slabSurface.SetFloat("_Aspect",cam.aspect);slabSurface.SetFloat("_Open",slide);
         slabSurface.SetColor("_Tint",Tint(Color.white,visibility));
         hairline.SetFloat("_Open",StepAt(t,.015f,.55f));
         hairline.SetColor("_Tint",Tint(Color.white,visibility));
-        for(int i=0;i<2;i++){
-            int side=2*i-1;
-            slidingStones[i].position=new Vector3(side*slide*.648f,.012f*Sin((t+i)*49)*shake,
-                side*shake*(.083f*Sin(t*29)+.11f*second));
-        }
-
-        if(t>=.25f&&!winterHit){GroundHit(Vector3.zero,1);winterHit=true;}
-        if(t>=1.22f&&!aftershock){GroundHit(Vector3.forward*.4f,1);aftershock=true;}
+        if(t>=.25f&&!winterHit){GroundHit(Vector3.zero,1);QuakeImpulse(false);winterHit=true;}
+        if(t>=1.22f&&!aftershock){GroundHit(Vector3.forward*.4f,1);QuakeImpulse(true);aftershock=true;}
         for(int j=0;j<masonryDust.Length;j++){
             var tr=masonryDust[j];
             float d=SeedFx(j+733)*9.2f-1.79f;
@@ -428,116 +419,6 @@ sealed partial class Plaza {
             });
         }
         return m.Finish("Wind-packed powder");
-    }
-    // A curling shelf above the street travels from the mountain peak down to
-    // the actor. Separate powder lobes spin over its lip and shed loose snow.
-    Transform avalancheShelf;
-    readonly Transform[] curls=new Transform[11];
-    void BuildSurge(){
-        // The photographed square has no depth of its own. Stop submerged
-        // clothing at its surface, including below the near lip of the bank.
-        var floor=new Material(Resources.Load<Shader>("UnderSnow"));
-        Show("Below the drift",Surface(1,1,(u,v)=>new Vector3(9*u-4.5f,-.016f,8*v-4)),
-            floor,winterRoots[2]);
-        for(int i=0;i<3;i++)drifts[i]=Show("Avalanche front",Snowdrift(i),snowCrustMat,winterRoots[2]);
-        driftShadow=GagShadow("Bank shadow",winterRoots[2]);
-        var shelf=new NoelCraft();
-        shelf.Patch(112,32,new Color(.92f,.964f,1),(u,v)=>{
-            float x=u*2-1;
-            float edge=1-.58f*x*x+.084f*Sin(12*x)+.054f*Cos(31*x);
-            float a=5.03f*v-1.49f;
-            float lip=1+.084f*Sin(13*x+4*v)+.026f*Cos(47*x+14*v);
-            return new Vector3(x,edge*(.26f+.67f*Sin(a)*lip),.42f*x*x+.53f*Cos(a)*lip+.30f*(1-v));
-        });
-        avalancheShelf=Show("Wind scoured cornice",shelf.Finish("Avalanche shelf"),snowCrustMat,winterRoots[2]);
-        var roll=new NoelCraft();
-        roll.Patch(30,16,new Color(.97f,.985f,1),(u,v)=>{
-            var n=Globe(u,v);
-            float r=1+.105f*Sin(6*n.x+7*n.z)*Cos(9*n.y)+.057f*Sin(14*n.y+4*n.z);
-            return n*r;
-        });
-        for(int i=0;i<23;i++){
-            Vector3 n=Globe(SeedFx(i+67),SeedFx(i+293));
-            float r=.11f+SeedFx(i+31)*.178f;
-            roll.Patch(9,6,Color.white,(u,v)=>n*.93f+r*Globe(u,v));
-        }
-        var powderRoll=roll.Finish("Powder crest");
-        for(int i=0;i<curls.Length;i++)curls[i]=Show("Breaking snow",powderRoll,snowCrustMat,winterRoots[2]);
-    }
-    void Surge(float t,Nicholas santa){
-        float surge=StepAt(t,.31f,.73f),crest=GateAt(t,.43f,.58f,.66f,.86f);
-        float crestHeight=1-StepAt(t,1.28f,2.33f);
-        float front=Clamp01(t/.765f);
-        float descent=front*(1.19f-.19f*front);
-        float width=.65f+3.19f*StepAt(t,0,.58f);
-        float power=GateAt(t,0,.079f,.574f,.772f);
-        Vector3 ridge=Vector3.Lerp(new Vector3(-1.5f,3.99f,13.6f),new Vector3(.08f,.25f,-1.14f),descent);
-        ridge.y+=.54f*Sin(front*PI);
-        float rise=.314f+2.75f*StepAt(t,.04f,.54f);
-        avalancheShelf.SetPositionAndRotation(ridge,Quaternion.Euler(-18*front,6*Sin(front*PI),-7*(1-front)));
-        avalancheShelf.localScale=new Vector3(width,rise,rise)*Max(.001f,power);
-        avalancheShelf.gameObject.SetActive(power>.001f);
-        for(int i=0;i<curls.Length;i++){
-            var clump=curls[i];
-            clump.gameObject.SetActive(power>.001f);
-            if(power<=.001f)continue;
-            float x=i*.2f-1,arc=front*9+i*.64f;
-            float size=rise*(.242f+.117f*SeedFx(i+500))*power;
-            float breaker=StepAt(t,.26f+.075f*x,.74f+.024f*Sin(i));
-            var peak=ridge+new Vector3(width*x,rise*(.81f-.37f*x*x+.106f*Sin(arc)-.58f*breaker*breaker),
-                rise*(-.24f+.118f*Cos(arc)+.20f*x*x-.41f*Sin(PI*.8f*breaker)));
-            clump.SetPositionAndRotation(peak,Quaternion.Euler(-586*front+i*59,9*Sin(arc),x*16));
-            clump.localScale=new Vector3(1.24f,1,.94f)*size;
-            for(int k=0;k<7;k++){
-                float q=Repeat(2.17f*front+SeedFx(i*7+k),1);
-                float theta=4.3f*q;
-                Vector3 p=peak+size*new Vector3(Signed(i*7+k+53),1.28f*Sin(theta)-1.62f*q*q,Cos(theta)-.95f);
-                float mist=Sin(q*PI)*power;
-                haze.Dot(p,size*2.33f,Tint(new Color(.77f,.885f,1),.18f*mist));
-                sparks.Dot(p,.087f*size,Tint(Color.white,.93f*mist));
-            }
-        }
-        // The bank appears only after the falling crest crosses the rear stair.
-        float wave=StepAt(t,.416f,.612f)*crestHeight;
-        for(int k=0;k<3;k++){
-            int side=k-1;
-            float length=side==0?1.43f:1.06f;
-            float height=side==0?.912f:.762f;
-            float z=(1-surge)*(3.81f+.38f*side)+(side==0?-.051f:-.32f);
-            float x=side*(1.27f+.37f*StepAt(t,1.32f,2.15f))+.14f*Sin(7*t+k)*crest;
-            Vector3 p=new Vector3(x,0,z);
-            drifts[k].position=p;
-            drifts[k].localScale=new Vector3((side==0?1.64f:1.13f)*(.56f+.44f*surge),
-                .001f+wave*(height*1.52f+crest*(.61f+.32f*Sin(8*t+k))),length*(.81f+surge*.25f+.37f*crest));
-            drifts[k].localRotation=Quaternion.Euler(0,13*Sin(k*17+t*3)*crest,0);
-        }
-        SetShade(driftShadow,drifts[1].position,7.4f*wave,4.76f*wave);
-        if(!winterHit&&t>=.48f){GroundHit(Vector3.zero,1);winterHit=true;}
-        for(int j=0;j<300;j++){
-            float q=SeedFx(2117+j),age=t-(.356f+.32f*SeedFx(j+409));
-            if(age<=0||age>1.06f)continue;
-            float x=Signed(j+771)*2.54f,dx=Signed(j+121);
-            var p=new Vector3(x+dx*.81f*age,1.92f+age*(1.29f+3.14f*q-12.56f*age),
-                4.9f*(1-StepAt(t-age,.29f,.68f))-age*(2.13f+2.26f*SeedFx(j+171))-.13f);
-            float size=.018f+.19f*Pow(SeedFx(j+1050),3);
-            if(p.y<size)p.y=size;
-            float fade=1-StepAt(age,.47f,.98f);
-            if(t>.73f&&Abs(p.x)<.35f)fade*=1-StepAt(t,.73f,.91f);
-            snowBatch.Add(p,fade*size,j+age*423,j);
-            haze.Dot(p,size*4+.42f,Tint(new Color(.75f,.86f,1),.19f*fade));
-            if(p.y>.22f)sparks.Dot(p+Vector3.up*.094f,.116f,Tint(Color.white,.64f*fade));
-        }
-        if(t>=1.25f)for(int j=0;j<136;j++){
-            float u=t-1.25f-.39f*SeedFx(177+j);if(u<0)continue;
-            float side=j%2==0?-1:1;
-            float r=.012f+.057f*Pow(SeedFx(1519+j),2);
-            var p=new Vector3(santa.Face.x+side*(.117f+u*(1.82f+Signed(j+122))),.89f+
-                u*(2.8f+2.1f*SeedFx(931+j)-8.34f*u),-.29f+u*Signed(j+421)*1.64f);
-            p.y=Max(p.y,r);
-            snowBatch.Add(p,r*(1-StepAt(t,1.97f,2.31f)),u*393,j);
-        }
-        ClingingSnow(t-1.32f,santa,.93f);
-        snowBatch.Submit();
     }
     // Frozen lumps cling to the fur and fly off under the head shake. Keep
     // the eye line free so that the shiver can still be read in portrait.
@@ -647,157 +528,6 @@ sealed partial class Plaza {
         }
     }
 
-    // Build each kernel from a toasted centre and five independently folded
-    // petals. Irregular silhouette and occluded amber seams survive tumbling.
-    static Mesh Kernel(){
-        var m=new NoelCraft();
-        for(int k=0;k<6;k++){
-            float y=k==0?0:k==5?.86f:k==4?-.72f:.13f;
-            Vector3 p=k==0?Vector3.zero:(RadFx(k*2.095f)*Sqrt(1-y*y)+Vector3.up*y)*.51f;
-            float r=k==0?.56f:.43f+.15f*SeedFx(k+273);
-            var color=k==0?new Color(.85f,.421f,.096f):Color.Lerp(
-                new Color(1,.835f,.42f),new Color(1,.996f,.894f),SeedFx(k+35));
-            m.Patch(6,4,color,(u,v)=>{
-                var n=Globe(u,v);
-                float fold=.139f*Sin(5*n.y+3*n.z)*Sin(n.x*6+2*n.z)+.052f*Cos(9*n.z+3*n.y);
-                return p+n*(r*(1+fold));
-            });
-        }
-        return m.Finish("Butterfly popcorn");
-    }
-    static void Marquee(NoelCraft m){
-        // Raised enamel cartouche with rolled gold rail and tubular POP type.
-        Vector3 Panel(float x,float y,float depth){
-            float r=.251f+.1095f*(y+.21f);
-            return new Vector3(x,y,-Sqrt(Max(.001f,r*r-x*x))-depth);
-        }
-        m.Patch(56,5,NoelCraft.gold,(u,v)=>Panel(.222f*v*Cos(2*PI*u),.132f*v*Sin(2*PI*u),.005f));
-        m.Patch(56,5,signalRed,(u,v)=>Panel(.208f*v*Cos(2*PI*u),.118f*v*Sin(2*PI*u),.009f));
-        for(int s=-1;s<=1;s++){
-            int index=s;
-            if(index!=0)m.Pipe(9,.013f,unlitWhite,u=>Panel(index*.108f-.03f,u*.108f-.054f,.021f));
-            m.Pipe(25,.013f,unlitWhite,u=>{
-                float a=2*PI*u;
-                return Panel(index*.108f+.033f*Cos(a),index==0?.055f*Sin(a):.025f+.029f*Sin(a),.021f);
-            });
-        }
-        for(int j=-1;j<=1;j++)m.Badge(Panel(.053f*j,.160f,.012f),j==0?.033f:.019f,-1);
-    }
-    Transform cornBase;
-    static Mesh PackedCorn(){
-        // A densely packed, darker second layer under the individually moving
-        // kernels. The outer layer can be raked away without exposing bare floor.
-        var m=new NoelCraft();
-        m.Patch(112,45,new Color(.89f,.686f,.337f),(u,v)=>{
-            float a=u*PI*2;
-            Vector3 d=RadFx(a)*v;
-            float h=.929f*(1-Pow(v,1.33f))+.043f*Sin(52*d.x)*Cos(31*d.z);
-            return new Vector3(1.355f*d.x,Max(.009f,h),.843f*d.z-.3f);
-        });
-        for(int k=0;k<462;k++){
-            float r=Sqrt((k+.51f)/462),a=PI*(1.019f+Repeat(k*.618034f,1)*.964f);
-            float y=1.015f*(1-.972f*Pow(r,1.33f))-.023f+.045f*Signed(9962+k);
-            var p=new Vector3(1.398f*r*Cos(a),Max(.048f,y),.898f*r*Sin(a)-.30f);
-            for(int j=0;j<4;j++){
-                int seed=k*5+j+7622;
-                var offset=Globe(.3f*j+SeedFx(seed),.5f+.38f*Signed(seed+1701))*.037f;
-                float size=.033f+.026f*SeedFx(seed+733);
-                var tint=Color.Lerp(new Color(.91f,.664f,.324f),new Color(.995f,.921f,.631f),SeedFx(seed+263));
-                m.Patch(5,3,tint,(u,v)=>p+offset+Globe(u,v)*size);
-            }
-        }
-        return m.Finish("Caramel centres and folded petals");
-    }
-    void BuildPopcorn(){
-        var m=new NoelCraft();
-        Lathe(m,unlitWhite,new Vector2(0,-.21f),new Vector2(.25f,-.21f),new Vector2(.296f,.21f),
-            new Vector2(.286f,.21f),new Vector2(.237f,-.199f),new Vector2(0,-.199f));
-        for(int j=0;j<14;j++){
-            float a=j*PI/7;
-            m.Patch(6,4,signalRed,(u,v)=>RadFx(a+u*PI/14)*(.251f+.046f*v)+Vector3.up*(v*.42f-.21f));
-        }
-        Bead(m,.296f,.21f,.014f,unlitWhite);Bead(m,.251f,-.205f,.011f,NoelCraft.gold);
-        Bead(m,.293f,.185f,.006f,NoelCraft.gold);Bead(m,.256f,-.179f,.004f,NoelCraft.braid);
-        Marquee(m);
-        carton=Show("POP • red striped carton",m.Finish("Rolled paper rim"),brassPaint,winterRoots[4]);
-        cartonShade=GagShadow("Popcorn shadow",winterRoots[4]);
-        var butter=Matter(3);
-        cornBase=Show("Packed popcorn",PackedCorn(),butter,winterRoots[4]);
-        cornBatch=new Scatter("Hot buttered popcorn",winterRoots[4],Kernel(),butter,scatterShade,642);
-    }
-    void Popcorn(float t,Nicholas santa){
-        float fill=GateAt(t,.51f,.99f,1.64f,1.96f);
-        cornBase.gameObject.SetActive(fill>.029f);
-        // A second pocket pops beneath the first mound just as he tries
-        // to dig free. One timing curve moves the base and exposed kernels.
-        float second=GateAt(t,1.104f,1.187f,1.238f,1.442f);
-        float slope=fill*(1+.24f*second);
-        cornBase.localScale=new Vector3(1,slope,1);
-        float lift=StepAt(t,0,.127f);
-        float spill=Max(0,t-.424f);
-        if(!winterHit){
-            spillOrigin=(santa.Left+santa.Right)*.5f+Vector3.back*.096f;
-            if(t>.424f)winterHit=true;
-        }
-        var bucket=spillOrigin+new Vector3(-1.74f*spill,spill*(.68f-6.1f*spill),-.43f*spill);
-        bucket.y=Max(.31f,bucket.y);
-        carton.SetPositionAndRotation(bucket,Quaternion.Euler(-7+76*spill,31*spill,94*spill));
-        carton.localScale=Vector3.one*(lift*(1-StepAt(t,.86f,1.2f)));
-        carton.gameObject.SetActive(t<1.21f);
-        SetShade(cartonShade,Vector3.back*.38f,4.2f*fill,2.46f*fill);
-        for(int j=0;j<193;j++){
-            float q=SeedFx(j+153),speed=SeedFx(1458+j);
-            float u=t-.386f-(j<43?0:.22f*SeedFx(517+j));
-            float size=.043f+.046f*q;
-            float a=j*2.39996f;
-            Vector3 start=RadFx(a)*(.233f*Sqrt(q))+Vector3.up*(.18f+.085f*(1-q));
-            if(u<=0){
-                if(j<43)cornBatch.Add(carton.TransformPoint(start),size*lift,j*13,j);continue;
-            }
-            var p=spillOrigin+start+RadFx(a)*((.7f+SeedFx(j+325)*3.39f)*u);
-            float v=j%4==2?-.52f-1.38f*speed:3.18f+3.88f*speed;
-            p.y+=u*(v-9.23f*u);
-            if(p.y<size){
-                float first=(v+Sqrt(v*v+36.92f*(spillOrigin.y+start.y-size)))/18.46f;
-                p.y=size+Bounce(u-first,2.18f,18);
-            }
-            float clearFace=p.z<santa.Face.z?StepAt(((Vector2)(p-santa.Face)).sqrMagnitude,.018f,.087f):1;
-            cornBatch.Add(p,size*(1-StepAt(t,1.59f,1.91f))*(.26f+.74f*clearFace),u*577,j);
-        }
-        if(fill>.001f)for(int j=0;j<361;j++){
-            float a=j*2.39996f,r=Sqrt((j+.15f)/361);
-            float x=r*Cos(a),z=r*Sin(a);
-            float h=1.04f*(1-.96f*Pow(r,1.33f))+.048f*Signed(1622+j);
-            float size=.06f+.059f*SeedFx(820+j);
-            var p=new Vector3(x*1.44f,Max(.045f,h*slope),z*.92f-.30f);
-            // For the visible front slope, carry a scoop of kernels sideways
-            // with each mitt, then put it back under gravity.
-            Vector3 nearTo=p-(p.x<0?santa.Left:santa.Right);
-            float swat=1-StepAt(nearTo.sqrMagnitude,.012f,.183f);
-            p.x+=Sign(p.x)*swat*.16f;p.y+=swat*.094f;
-            cornBatch.Add(p,size*Min(1,fill*2.73f),j*.46f+fill*93+swat*118,j);
-        }
-        for(int j=0;j<77;j++){
-            float u=t-.86f-.63f*SeedFx(472+j);if(u<0||u>.56f)continue;
-            int side=j%2==0?-1:1;
-            var p=new Vector3(side*(.27f+u*(.59f+2.74f*SeedFx(762+j))),.79f+
-                u*(1.85f+1.79f*SeedFx(j+530)-8.84f*u),-.52f+u*Signed(822+j));
-            cornBatch.Add(p,.064f*(1-StepAt(u,.39f,.55f))*fill,u*610,j);
-        }
-        for(int j=0;j<88;j++){
-            float age=t-1.124f-.078f*SeedFx(821+j);
-            if(age<=0||age>.746f)continue;
-            float a=j*2.4f,side=j%2==0?-1:1;
-            var p=RadFx(a)*(.203f+age*(.91f+1.39f*SeedFx(j+26)));
-            p.y=.942f+age*(3.15f+4.62f*SeedFx(497+j)-9.78f*age);
-            p.z-=.41f;
-            p.x+=side*age*.49f;
-            p.y=Max(.04f,p.y);
-            float clearance=StepAt(((Vector2)(p-santa.Face)).sqrMagnitude,.024f,.074f);
-            cornBatch.Add(p,(.049f+.051f*SeedFx(j+89))*clearance*fill,age*553,j);
-        }
-        cornBatch.Submit();
-    }
     void BuildRoll(){
         var m=new NoelCraft();
         m.Patch(72,36,Color.white,(u,v)=>{

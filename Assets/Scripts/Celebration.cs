@@ -164,13 +164,22 @@ sealed partial class Plaza {
 
     sealed class NoelParcel {
         public readonly Transform root,lid,cover;
-        public Transform shade,prize;
-        public Clockwork surprise;
+        public Transform shade;
+        public PresentModel surprise;
         public NoelParcel(Mesh box,Mesh top,Material fabric,Transform parent){
             root=Show("Ribboned present",box,fabric,parent);
             lid=new GameObject("Brass hinge").transform;lid.SetParent(root,false);
             lid.localPosition=new Vector3(.496f,.547f,0);
             cover=Show("Satin bow",top,fabric,lid);cover.localPosition=-lid.localPosition;
+        }
+        public void FoldBack(float phase){
+            // Tuck the lids behind their own boxes to free both sides.
+            float u=SmoothStep(0,1,phase);
+            lid.localPosition=new Vector3(0,.547f,.331f);
+            cover.localPosition=-lid.localPosition;
+            lid.localPosition+=Vector3.up*(.11f*Sin(PI*u));
+            lid.localRotation=Quaternion.Euler(216*u,0,0);
+            lid.localScale=Vector3.one*(1-.995f*SmoothStep(0,1,(u-.41f)/.59f));
         }
         public void Open(float phase,int side){
             float u=Clamp01(phase);
@@ -213,7 +222,7 @@ sealed partial class Plaza {
         for(int i=0;i<giftRain.Length;i++)
             giftRain[i]=new NoelParcel(box,lid,dyes[(i*5+3)%dyes.Length],festivities);
         favour=new NoelParcel(box,lid,dyes[0],festivities);
-        StockToys();
+        StockGifts();
         procession=Sprig("The midnight mail",festivities);
         coach=Show("The gilded sleigh",NoelCraft.Sleigh(),dyes[0],procession);
         for(int j=0;j<4;j++){
@@ -240,7 +249,7 @@ sealed partial class Plaza {
     public void Celebrate(float t,int tier){
         if(tier<1||tier>3)return;
         celebrationTier=tier;celebrationStart=t;
-        ChooseToys(tier);
+        ChooseGifts(tier);
         festivities.gameObject.SetActive(true);
     }
     public void ClearCelebration(){
@@ -297,7 +306,7 @@ sealed partial class Plaza {
             int column=i%9;
             float start=1.32f+.102f*column+.106f*(i/9);
             float u=t-start;
-            bool active=global&&u>=0&&u<2.13f;
+            bool active=global&&u>=0&&u<1.89f;
             root.gameObject.SetActive(active);
             if(!active)continue;
             float rnd=Repeat(.61803f*i+.71f,1),side=column<4?-1:column==4?(i<9?-1:1):1;
@@ -312,7 +321,7 @@ sealed partial class Plaza {
             var p=Vector3.Lerp(from,end,air);
             p.x+=side*arc*(.189f+.331f*rnd);
             p.y=Lerp(from.y,end.y,air*air)+arc*(.49f+.84f*rnd)+.23f*Abs(Sin(after*15))*Exp(-after*5);
-            float fade=StepAt(u,0,.136f)*(1-StepAt(u,1.7f,2.13f));
+            float fade=StepAt(u,0,.136f)*(1-StepAt(u,1.58f,1.89f))*(1-StepAt(t,2.86f,3.22f));
             root.SetPositionAndRotation(p,Quaternion.Euler(arc*(i%2==0?-46:62),
                 (360+180*(i%2))*air+21*side,side*(360*air+4*Sin(after*17)*Exp(-after*4))));
             root.localScale=Vector3.one*Max(.001f,scale*fade);
@@ -331,12 +340,12 @@ sealed partial class Plaza {
         float flash=Exp(-7.6f*elapsed);
         haze.Dot(source,radius*1.86f,Tint(Amber,.69f*flash+.14f*Clamp01(1-elapsed)));
         stars.Dot(source,radius*1.19f,Tint(ivorySpark,flash),elapsed);
-        int amount=large?145:68;
+        int amount=large?110:19;
         for(int j=0;j<amount;j++){
             int k=seed*97+j;
             float a=elapsed-.081f*Repeat(.4852f*k,1);
             if(a<=0)continue;
-            float random=Repeat(.61803f*k,1),q=a/(large?.73f:1.3f);
+            float random=Repeat(.61803f*k,1),q=a/(large?.73f:.64f);
             if(q>1)continue;
             float side=(k%2==0?-1:1);
             float x=side*(.25f+1.67f*Repeat(k*.739f,1))*(1-Exp(-4*q));
@@ -350,7 +359,7 @@ sealed partial class Plaza {
             float w=radius*(large?.070f:.092f);
             if(j%4==0)stars.Dot(p,w*2.83f,Tint(ivorySpark,f*flick),q*6);
             else sequins.Dot(p,w,Tint(c,f*(.62f+.36f*flick)),k+4*q,.16f+.44f*flick);
-            if(j%6!=0||q>.65f)continue;
+            if(!large||j%6!=0||q>.65f)continue;
             Vector3 prev=p;
             for(int n=1;n<=9;n++){
                 float v=n/9f;
@@ -411,7 +420,7 @@ sealed partial class Plaza {
         favour.root.localScale=Vector3.one*visual;
         favour.root.SetPositionAndRotation(centre-orientation*(Vector3.up*.29f*visual),orientation);
         favour.Open(pop*(1-SmoothStep(0,1,takeoff*3.2f)),1);
-        RevealToy(favour,age-.72f,.894f*(1-SmoothStep(0,1,takeoff*4)),0);
+        PresentToViewer(favour,age-.72f,1.055f*(1-SmoothStep(0,1,takeoff*4)));
         SweetShower(age-.72f);
         if(age>=.72f)Unwrap(target+Vector3.up*(width*.31f),age-.72f,width,0,true);
         for(int j=0;j<9;j++){
@@ -474,13 +483,14 @@ sealed partial class Plaza {
     }
     void Delivery(NoelParcel item,int i,float t,float launch){
         int side=i<3?-1:1,row=i<3?i:5-i;
-        bool wideView=cam.aspect>1;
-        float depth=row==0?8.16f:row==1?6.54f:5.63f;
-        float halfSpan=NoelHeight(depth)*cam.aspect;
-        float lane=wideView?Min(halfSpan*.386f,(row==0?1.76f:row==1?1.23f:1.01f)*cam.aspect):
-            halfSpan*(row==0?.379f:row==1?.25f:.383f);
-        float size=(row==0?.597f:row==1?.528f:.440f)*(wideView?1.21f:1);
-        var land=new Vector3(side*lane,.011f,depth-6);
+        // Project the three floor marks onto a shallow foreground plane.
+        // This keeps the roaming animals and street parcels behind the six
+        // deliveries and preserves equal apparent size across the rows.
+        float depth=4.97f-.19f*row;
+        float h=NoelHeight(depth),w=h*cam.aspect;
+        float lane=w*(row==1?.224f:.394f);
+        float size=Min(.132f*w,.082f*h);
+        var land=new Vector3(side*lane,1.55f-h*(.158f+.075f*row),depth-6);
         var from=MailPosition(launch)+Bank(launch)*(new Vector3(-.99f,.35f,0)*(mailSize*NoelHeight(8.96f)));
         float duration=.901f-.049f*i;
         float progress=Clamp01((t-launch)/duration);
@@ -494,17 +504,17 @@ sealed partial class Plaza {
         item.root.localScale=Vector3.one*unit;
         float tumble=Sin(PI*progress);
         item.root.SetPositionAndRotation(p,Quaternion.Euler(27*tumble,
-            -side*(11+4*row)+150*side*(1-progress),Sin(PI*2*progress)*33*side+side*bounce*71));
+            -side*8+150*side*(1-progress),Sin(PI*2*progress)*33*side+side*bounce*71));
         float open=t-3.146f-row*.043f;
         float shake=GateAt(open,-.38f,-.22f,-.025f,.05f)*StepAt(air,0,.066f);
         item.root.Rotate(0,0,15*Sin(74*open)*shake);
         item.root.position+=Vector3.up*(.06f*shake*Abs(Sin(74*open)));
-        item.Open(open/.176f,-side);
-        RevealToy(item,open-.042f*row,row==0?1.12f:row==1?.972f:.984f,i+1);
+        item.FoldBack(Min(open/.216f,(2.67f-open)/.21f));
+        OpenGroupGift(item,open);
         if(air>-.14f){
             item.shade.gameObject.SetActive(true);
             item.shade.position=land;
-            item.shade.localScale=new Vector3(2.43f,1.981f,1)*unit*Clamp01(1.3f-p.y);
+            item.shade.localScale=new Vector3(2.43f,1.981f,1)*unit*Clamp01(1.3f+land.y-p.y);
         }
         if(progress<1){
             var dir=new Vector3(.16f*side*Cos(PI*progress),-.33f*progress,.06f).normalized;
@@ -521,7 +531,7 @@ sealed partial class Plaza {
                 sparks.Dot(mote,.088f,Tint(ivorySpark,1-air/.39f));
             }
         }
-        Unwrap(land+Vector3.up*(size*.57f),open,size*1.17f,i+1,false);
+        Unwrap(land+Vector3.up*(size*.57f),open,size*.66f,i+1,false);
     }
 
     void Illuminate(float t,bool both,Nicholas santa){
@@ -583,15 +593,15 @@ sealed partial class Plaza {
             }
         }
         if(t>2.43f)SkyRockets(t);
-        if(t>4.3f)GoldenFountains(t);
+        if(t>5.55f)GoldenFountains(t);
     }
-    // Fans of sparks follow the showcases up each side of the stage.
+    // The finale fills each side once the six gifts have settled.
     void GoldenFountains(float t){
-        float strength=GateAt(t,4.3f,4.78f,6.46f,7.18f);
+        float strength=GateAt(t,5.55f,5.94f,6.46f,7.18f);
         float h=NoelHeight(9.41f);
         for(int s=-1;s<=1;s+=2){
             var foot=NoelScreen(.5f+s*.431f,.714f,9.41f);
-            for(int j=0;j<73;j++){
+            for(int j=0;j<49;j++){
                 float rnd=Repeat(j*.618034f,1);
                 float u=Repeat(1.47f*t+.3831f*j,1);
                 float side=(.21f*Repeat(.741f*j,1)-.168f)*s;
@@ -606,9 +616,9 @@ sealed partial class Plaza {
             }
         }
         // A late cascade of tumbling foil settles after the aerial finale.
-        for(int i=0;i<121;i++){
+        for(int i=0;i<72;i++){
             float k=Repeat(i*.618f,1);
-            float fall=(t-4.92f-.89f*k)/1.49f;
+            float fall=(t-5.57f-.39f*k)/1.29f;
             if(fall<=0||fall>=1)continue;
             float a=t*9+i*2.41f;
             var p=NoelScreen(.07f+.86f*Repeat(i*.809f,1)+.036f*Sin(a),.22f+.59f*fall,8.96f);

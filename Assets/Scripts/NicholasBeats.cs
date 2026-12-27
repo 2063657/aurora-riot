@@ -52,8 +52,9 @@ sealed partial class Nicholas {
         case 10:{
             float coil=B(.014f,.146f,.164f,.256f),air=A(.16f,.83f);
             float windmill=Sin(t*31)*B(.21f,.32f,.61f,.81f);
-            p.y+=1.08f*air-.33f*coil+.25f*A(.83f,1.08f);
-            p.x+=.42f*air*Sin(8*t);
+            p.y+=3.84f*air-.33f*coil+.25f*A(.83f,1.08f);
+            p.z+=10.8f*air;
+            p.x+=1.32f*air*Sin(9.4f*t);
             spine.x-=36*coil;
             l.foot.y+=.33f*coil;r.foot.y+=.33f*coil;
             l.palm+=V(.14f*windmill,.44f*windmill,.21f*air);

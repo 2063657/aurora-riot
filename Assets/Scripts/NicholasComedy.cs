@@ -344,6 +344,18 @@ sealed partial class Nicholas {
             right.palm=V(.69f-.11f*sail,.34f-.48f*dip+.21f*fight,-.37f);
             left.foot+=V(-.21f*sail,.11f*sail+.52f*dip+.12f*fight,-.21f*dip);
             right.foot+=V(.17f*sail,.36f*sail+.56f*dip-.18f*fight,-.53f*dip);
+            // Only reach down once the coat has settled on the snow.
+            float bend=B(1.17f,1.41f,1.48f,1.71f);
+            float thread=B(1.45f,1.7f,1.83f,2f),pull=A(1.63f,1.945f);
+            origin+=V(-.23f*bend,-.34f*bend,-.045f*bend);
+            left.foot+=V(.12f*bend,.34f*bend,.16f*bend);
+            right.foot+=V(.12f*bend,.34f*bend,.27f*bend);
+            back+=V(-59*bend+15*pull,14*bend-26*thread,-9*bend+17*pull);
+            neck+=V(-12*bend,16*bend,14*thread);
+            left.palm=Vector3.Lerp(left.palm,V(-.38f,-.327f,-.604f),bend);
+            right.palm=Vector3.Lerp(right.palm,V(.18f,-.294f,-.622f),bend);
+            left.palm=Vector3.Lerp(left.palm,V(-.57f-.29f*pull,.92f-.46f*pull,-.39f+.38f*pull),thread);
+            right.palm=Vector3.Lerp(right.palm,V(.19f+.62f*pull,.77f-.13f*pull,-.67f+.63f*pull),thread);
             drag=-73*sail+9*fight;
             Feel(.91f*sail,.73f*push+dip,push,0);
             comicFace[31]=.96f*sail;break;
@@ -370,7 +382,7 @@ sealed partial class Nicholas {
             float fling=B(.15f,.34f,.56f,.85f),crash=E(.58f,.83f),rise=E(1.11f,1.42f);
             float brace=crash*(1-rise),flight=A(.16f,.83f),bounce=A(.83f,1.08f);
             origin+=V(-.47f*E(.16f,.76f)*(1-rise)+.21f*bounce,1.52f*flight-.46f*brace+.22f*bounce,-.29f*flight-.13f*brace);
-            turn=Quaternion.Euler(0,31*fling,98*fling+360*E(.23f,.762f));
+            turn=Quaternion.Euler(0,31*fling,98*fling+720*E(.177f,.82f));
             back=V(-19*brace,-8*fling,19*fling+64*brace);
             hips.z=26*brace;neck.z=-21*brace;
             left.Legs(-.28f+.41f*brace,-.66f+.21f*fling+.5f*brace,-.25f*fling-.35f*brace,19*fling);
@@ -417,12 +429,15 @@ sealed partial class Nicholas {
             comicFace[0]=Max(comicFace[0],.78f*dizzy);comicFace[15]=dizzy*.67f;break;
         }
         case 30:{
-            float cover=B(.05f,.2f,.87f,1.02f),peek=B(.8f,.97f,1.1f,1.23f);
-            float thud=E(1.09f,1.32f),rattle=.5f+.5f*Cos(31*t),up=E(1.67f,2.01f);
-            float scramble=Sin(15*t)*cover,slip=B(.92f,1.07f,1.16f,1.3f);
-            float topple=B(1.21f,1.46f,1.55f,1.82f);
+            float cover=B(.05f,.2f,2.12f,2.27f),peek=B(2.05f,2.22f,2.35f,2.48f);
+            float duck=B(.83f,1.01f,1.18f,1.38f),dodge=A(1.42f,1.91f);
+            float thud=E(2.34f,2.57f),rattle=.5f+.5f*Cos(31*t),up=E(2.92f,3.26f);
+            float scramble=Sin(15*t)*cover*(1-duck),slip=B(2.17f,2.32f,2.41f,2.55f);
+            float topple=B(2.46f,2.71f,2.8f,3.07f);
             Backfall(thud*(1-up),topple,topple);
-            origin+=V(-.53f*scramble+.41f*peek-.09f*thud,-cover*(.2f+.09f*rattle)+.39f*slip+.24f*A(1.31f,1.58f),.18f*thud);
+            origin+=V(-.53f*scramble+.41f*peek-.09f*thud,-cover*(.2f+.09f*rattle)+.39f*slip+.24f*A(2.56f,2.83f),.18f*thud);
+            origin+=V(-.36f*duck+.35f*dodge,-.18f*duck+.54f*dodge,0);
+            back+=V(-21*duck,0,27*duck-28*dodge);
             back+=V(-28*cover,13*scramble,-34*peek+cover*22*Sin(18*t)+18*thud*(1-up));
             neck+=V(-11*cover+29*peek,18*peek,9*scramble);
             left.foot.y+=.29f*cover+.19f*scramble;right.foot.y+=.29f*cover-.19f*scramble;
@@ -430,7 +445,7 @@ sealed partial class Nicholas {
             left.palm=Vector3.Lerp(V(-.24f,1.04f,-.48f),left.palm,thud);
             right.palm=Vector3.Lerp(V(.24f+.31f*peek,1.03f-.23f*peek,-.49f),right.palm,thud);
             Flounder(slip,Sin(23*t),.73f);
-            Feel(peek,.81f*cover+B(1.07f,1.15f,1.36f,1.55f),0,thud);break;
+            Feel(peek,.81f*cover+B(2.32f,2.4f,2.61f,2.8f),0,thud);break;
         }
         case 31:{
             float split=B(.18f,.86f,1.32f,2.05f),shake=B(.03f,.18f,1.51f,1.966f);
@@ -484,14 +499,14 @@ sealed partial class Nicholas {
             Feel(charge,B(.28f,.32f,.38f,.47f)+B(1.05f,1.09f,1.14f,1.21f),rub,fall);break;
         }
         case 34:{
-            float recoil=B(.4f,.58f,.68f,.98f),scoop=B(.75f,.94f,1.57f,1.9f);
-            float swat=Sin(18*t)*scoop,swamped=B(1.08f,1.29f,1.42f,1.61f),surge=A(1.45f,1.82f);
+            float watch=B(.03f,.23f,.42f,.53f),recoil=B(.43f,.57f,.68f,.98f),scoop=B(.56f,.76f,1.57f,1.9f);
+            float swat=Sin(18*t)*scoop,swamped=B(.76f,1.02f,1.54f,1.71f),surge=A(1.54f,1.89f);
             Sit(swamped);
-            origin+=V(.27f*swat,-.29f*recoil+.72f*surge,.22f*recoil);
+            origin+=V(.24f*swat*(1-swamped),-.29f*recoil+.72f*surge,.22f*recoil);
             back=V(39*recoil-32*scoop-26*swamped+23*surge,17*swat,-38*recoil+26*swat+39*surge);
-            neck=V(-14*recoil-12*scoop+30*swamped,-29*swat,9*swat);
-            left.palm=V(-.334f-.28f*recoil+.17f*swat,.35f+.32f*recoil+scoop*.17f+.41f*swat,-.4f-.09f*scoop);
-            right.palm=V(.334f+.28f*recoil+.17f*swat,.35f+.32f*recoil+scoop*.17f-.41f*swat,-.4f-.09f*scoop);
+            neck=V(32*watch-14*recoil-12*scoop+30*swamped,-29*swat,9*swat);
+            left.palm=V(-.334f-.28f*recoil+.17f*swat,.35f+.65f*recoil+scoop*.23f+.41f*swat,-.4f-.09f*scoop);
+            right.palm=V(.334f+.28f*recoil+.17f*swat,.35f+.65f*recoil+scoop*.23f-.41f*swat,-.4f-.09f*scoop);
             Flounder(surge,swat,.95f);
             Feel(recoil,B(.38f,.45f,.63f,.78f)+scoop*.51f,scoop);break;
         }

@@ -135,7 +135,7 @@ sealed partial class Plaza {
             Transform tr=props[i];
             var item=stock[i];
             float size=BaseSize(i);
-            if(power<=.001f){
+            if(item.falling||power<=.001f){
                 item.airPosition=item.Position;
                 flightVelocity[i]=Vector3.zero;
                 continue;
@@ -163,7 +163,8 @@ sealed partial class Plaza {
             float dx=(projected.x-face.x)*cam.aspect,dy=projected.y-face.y;
             float visibility=p.z>=.1f?1:SmoothStep(0,1,InverseLerp(.056f,.124f,Sqrt(dx*dx+dy*dy)));
             tr.localScale=Vector3.one*size*Max(.001f,visibility);
-            item.Contact(p,p.y-ground.y+item.offset.y);
+            if(Unsupported(p,-.72f*item.radius))item.contact.gameObject.SetActive(false);
+            else item.Contact(p,p.y-ground.y+item.offset.y);
             if(power>.04f&&visibility>.29f){
                 Color c=i%2==0?Amber:Ice;
                 float scale=.3f+size*1.5f;

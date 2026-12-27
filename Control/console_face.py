@@ -1,14 +1,14 @@
 """Local director. No external connection, storage or platform credentials."""
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as HTTPServer
 from pathlib import Path
-import argparse, base64, json, socket, webbrowser, time, subprocess, sys, plistlib
+import threading, argparse, base64, json, socket, webbrowser, time, subprocess, sys, plistlib
 from urllib.request import urlopen
 from urllib.parse import urlparse, parse_qs
 
 HOST='127.0.0.1'
-URL='http://127.0.0.1:15170'
+URL='http://127.0.0.1:15171'
 PANEL=Path(__file__).with_name('director.html')
-PORT=15198
+PORT=15200
 APP=PANEL.resolve().parent.parent/'圣诞老人手忙脚乱.app'
 with (APP/'Contents/Info.plist').open('rb') as info:
     VERSION='v'+plistlib.load(info)['CFBundleShortVersionString']
@@ -17,7 +17,10 @@ last_open=-100.
 def game():
     try:return ask(b'panel:status').decode().partition('|')[0]
     except (OSError,UnicodeError):return ''
+launch_lock=threading.Lock()
 def launch():
+    with launch_lock:return launch_once()
+def launch_once():
     global last_open
     active=game()
     if active and active!=VERSION:return 409,b'other version'
@@ -96,10 +99,10 @@ def connected():
 def select_panel():
     # Keep the usual address unless another edition already owns it.
     global URL
-    for number in (15170,15171,15172):
+    for number in (15171,15172,15170):
         URL=f'http://{HOST}:{number}'
         if connected():return True
-    URL=f'http://{HOST}:15170'
+    URL=f'http://{HOST}:15171'
     return False
 
 def ensure(start_game):
@@ -122,14 +125,14 @@ if __name__=='__main__':
         ensure(args.game)
         sys.exit()
     if select_panel():sys.exit()
-    for number in (15170,15171,15172):
+    for number in (15171,15172,15170):
         URL=f'http://{HOST}:{number}'
         try:
             http=HTTPServer((HOST,number),Director)
             break
         except OSError:
             if connected():sys.exit()
-            if number==15172:raise
+            if number==15170:raise
     with http:
         # Browser and game own independent leases. A tab can always restart the
         # player, and the port is released when both have been closed for a while.

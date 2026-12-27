@@ -12,7 +12,7 @@ sealed partial class Plaza {
     Vector3 launchPoint;
     bool stoneSet;
     Material flashMat;
-    readonly Transform[] dizzy=new Transform[3],drops=new Transform[36];
+    readonly Transform[] drops=new Transform[84];
     Material glass;
     Vector3 whipPoint,ringPoint;
     bool splatted,rang;
@@ -130,7 +130,9 @@ sealed partial class Plaza {
             Scoop(m,custard,new Vector3(x,-.037f-length,-.04f),.032f,.033f,.032f);
         }
         cream=Prop("Whipped cream",m);
-        m=new NoelCraft();Scoop(m,custard,Vector3.zero,1,1,1);
+        m=new NoelCraft();
+        Scoop(m,custard,Vector3.zero,.88f,.77f,.63f);
+        Scoop(m,custard,new Vector3(-.53f,.15f,.11f),.68f,.37f,.42f);
         var pearl=m.Finish("Custard globules");
         for(int i=0;i<drops.Length;i++)drops[i]=Show("Pie splatter",pearl,enamel);
 
@@ -150,17 +152,6 @@ sealed partial class Plaza {
         for(int j=0;j<tumblers.Length;j++)tumblers[j]=Show("Windblown decorations",j%2==0?candyCane:holly,j%2==0?candy:enamel);
 
         bell=CastBell();
-        m=new NoelCraft();
-        Color down=new Color(1,.80f,.118f,0),wing=new Color(1,.52f,.044f,0);
-        Scoop(m,down,Vector3.zero,.79f,.55f,.47f);
-        Scoop(m,down,new Vector3(.46f,.42f,0),.48f,.49f,.46f);
-        Scoop(m,wing,new Vector3(.934f,.374f,0),.33f,.104f,.196f);
-        for(int side=-1;side<=1;side+=2){
-            Scoop(m,NoelCraft.dark,new Vector3(.665f,.49f,side*.399f),.086f,.106f,.083f);
-            Scoop(m,wing,new Vector3(-.2f,.146f,side*.449f),.44f,.29f,.13f);
-        }
-        var glyph=m.Finish("Canaries");
-        for(int i=0;i<dizzy.Length;i++)dizzy[i]=Show("Dazed canary",glyph,enamel);
         SetupAntics();
         foreach(var tr in new[]{village,window,pane,powder})tr.gameObject.layer=8;
         ClearPranks();
@@ -233,9 +224,16 @@ sealed partial class Plaza {
         foreach(var tr in antics)tr.gameObject.SetActive(false);
         foreach(var tr in grit)tr.gameObject.SetActive(false);
         foreach(var tr in tumblers)tr.gameObject.SetActive(false);
-        foreach(var tr in dizzy)tr.gameObject.SetActive(false);
         foreach(var tr in drops)tr.gameObject.SetActive(false);
     }
+    // Give props and Santa the upper strip only while their arc crosses it.
+    public float PodiumLift(float now){
+        if(winterId==34)return GateAt(now-winterStart,0,.18f,3.24f,3.54f);
+        if(prankTimes[0]>=0)return GateAt(WinterAct.Get(7).Local(now-prankTimes[0]),.09f,.23f,.77f,.91f);
+        if(prankTimes[5]>=0)return GateAt(WinterAct.Get(12).Local(now-prankTimes[5]),.32f,.49f,.889f,1.016f);
+        return 0;
+    }
+    public int PaneActor=>prankTimes[12]>=0?42:prankTimes[1]>=0?8:-1;
     public void Prank(float t,int kind){
         if(kind>=37&&kind<=42){prankTimes[kind-30]=t;ResetAntic(kind);return;}
         if(kind<7||kind>13)return;
@@ -363,7 +361,7 @@ sealed partial class Plaza {
         for(int i=0;i<drops.Length;i++){
             float u=s-.047f*SeedFx(i);
             var tr=drops[i];
-            if(i%3==0){
+            if(i%6==0){
                 // Viscous film remains on the suit. Only small beads detach.
                 float dt=u-.162f-.463f*SeedFx(31+i);
                 float wet=EaseFx(0,.054f,dt)*EaseFx(.898f,.739f,s);
@@ -373,20 +371,34 @@ sealed partial class Plaza {
                 var drip=face+santa.FaceRot*new Vector3(dx,-.203f,-.077f);
                 drip+=new Vector3(.28f*dx*dt,-.18f*dt-5.85f*dt*dt,-.17f*dt);
                 drip.y=Max(.016f,drip.y);
-                float size=(.012f+.021f*SeedFx(i+41))*wet;
+                float size=(.008f+.011f*SeedFx(i+41))*wet;
                 tr.SetPositionAndRotation(drip,Quaternion.identity);
                 tr.localScale=(drip.y<.02f?new Vector3(1.65f,.39f,1.65f):new Vector3(1,1+.60f*Exp(-6*dt),1))*size;
                 continue;
             }
-            bool active=u>0&&u<.78f;
+            bool active=u>0&&u<.71f;
             tr.gameObject.SetActive(active);if(!active)continue;
-            float a=2.4f*i,r=SeedFx(15+i),speed=1.04f+3.56f*r;
-            var dir=CircleXY(a);
-            var p=whipPoint+dir*(.12f+speed*u)+new Vector3(0,u*(.97f-5.63f*u),-u*(.42f+2*r));
-            p.y=Max(.028f,p.y);
-            tr.SetPositionAndRotation(p,Quaternion.Euler(0,0,a*Rad2Deg));
-            float w=(.018f+.054f*SeedFx(i+7))*SmoothStep(1,0,(u-.41f)/.37f);
-            tr.localScale=new Vector3(1+1.68f*Exp(-u*5),p.y<=.03f?.35f:1,1)*w;
+            // Adjacent beads come from the same torn fan of whipped cream.
+            float a=2.4f*(i/6)+Signed(i+21)*.19f,r=SeedFx(15+i);
+            var impulse=CircleXY(a)*(.91f+3.54f*r)+new Vector3(0,1.12f,-.38f-1.45f*SeedFx(i+710));
+            var tip=whipPoint+CircleXY(a)*.125f;
+            var p=tip+impulse*u-Vector3.up*(6.13f*u*u);
+            var tangent=impulse-Vector3.up*(12.26f*u);
+            bool landed=p.y<.012f;
+            p.y=Max(.012f,p.y);
+            tr.SetPositionAndRotation(p,landed?Quaternion.identity:Quaternion.FromToRotation(Vector3.right,tangent));
+            float w=(.006f+.016f*SeedFx(i+7))*EaseFx(.71f,.44f,u);
+            tr.localScale=(landed?new Vector3(2,.29f,1.76f):new Vector3(1+.96f*Exp(-u*8),1,.83f))*w;
+            if(i%6>2||u>.29f||landed)continue;
+            float strength=EaseFx(.29f,.066f,u);
+            var head=p;
+            for(int j=1;j<=6;j++){
+                float q=j/6f,age=Max(0,u-q*strength*.105f);
+                var trail=tip+impulse*age-Vector3.up*(6.13f*age*age);
+                float breadth=(.013f+.048f*q*q)*strength;
+                lines.Line(head,trail,breadth,new Color(1,.95f,.84f,strength));
+                head=trail;
+            }
         }
     }
     void ArcSegment(Vector3 a,Vector3 b,float width,float fade){
@@ -466,7 +478,7 @@ sealed partial class Plaza {
         }
     }
     void Blizzard(float t,Nicholas santa){
-        float wind=SmoothStep(0,1,t/.122f)*SmoothStep(1,0,(t-.923f)/.253f);
+        float wind=SmoothStep(0,1,t/.122f)*SmoothStep(1,0,(t-.735f)/.184f);
 
         for(int j=0;j<tumblers.Length;j++){
             float q=SeedFx(j+15),u=(t-.093f*j)*2.16f;
@@ -529,20 +541,17 @@ sealed partial class Plaza {
                 Shader.SetGlobalVector("_BellPlane",new Vector4(n.x,n.y,n.z,-Vector3.Dot(n,p)-.026f));
             }
         }
-        for(int i=0;i<dizzy.Length;i++){
-            var tr=dizzy[i];tr.gameObject.SetActive(t>=1.29f&&t<1.831f);
-            if(t<1.29f||t>=1.831f)continue;
-            float a=12.8f*s+2*PI*i/dizzy.Length;
+        // Faint, offset trails wobble with the crown while he regains his balance.
+        if(t>1.29f&&t<1.831f){
             float power=EaseFx(1.29f,1.384f,t)*EaseFx(1.831f,1.734f,t);
-            var orbitCenter=crown+new Vector3(0,.251f,-.043f);
-            var p=orbitCenter+RadFx(a)*.416f+Vector3.up*(.14f*Sin(a+.35f)+.067f*Cos(3*a-s));
-            tr.SetPositionAndRotation(p,Quaternion.Euler(8,-90-a*Rad2Deg,17*Sin(41*t+i)));
-            tr.localScale=Vector3.one*(.123f*power);
-            haze.Dot(p,.27f,Tint(Amber,.33f*power));
-            for(int k=0;k<12;k++){
-                float b=a-.068f*(k+1);
-                var end=orbitCenter+RadFx(b)*.416f+Vector3.up*(.14f*Sin(b+.35f)+.067f*Cos(3*b-s));
-                lines.Line(p,end,.011f,Tint(Amber,power*(1-k/12f)));p=end;
+            for(int i=0;i<2;i++){
+                var p=crown;
+                for(int k=0;k<=36;k++){
+                    float u=k/36f,a=14*s+PI*i-4.67f*u;
+                    var end=crown+RadFx(a)*(.32f+.12f*u)+Vector3.up*(.147f+.104f*i+.083f*Sin(a+.53f));
+                    if(k>0)lines.Line(p,end,.016f*Sin(PI*u),Tint(new Color(1,.89f,.57f),.93f*power));
+                    p=end;
+                }
             }
         }
         if(s<0||s>1.17f)return;

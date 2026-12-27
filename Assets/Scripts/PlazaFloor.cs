@@ -37,7 +37,11 @@ sealed partial class Plaza {
         public int kind;
         public float size,radius,mobility,yaw;
         public Quaternion rotation;
-        public Vector3 offset,velocity,airPosition;
+        public Vector3 offset,velocity,airPosition,beforeFault,dropCentre;
+        public Quaternion beforeTurn;
+        public float beforeYaw;
+        public bool falling;
+        public float pivot=>kind==4?.36f*size:0;
 
         public float Support(Quaternion rot){
             if(kind==4)return 0; // The imported box has its origin at the base.
@@ -56,7 +60,7 @@ sealed partial class Plaza {
             float wire=.638f*down.y+.104f*Sqrt(down.x*down.x+down.y*down.y)+.018f*Abs(down.z);
             return size*Max(.49f,Max(cap,wire));
         }
-        public Vector3 Position=>offset+Vector3.up*Support(rotation);
+        public Vector3 Position=>falling?dropCentre-rotation*(Vector3.up*pivot):offset+Vector3.up*Support(rotation);
         public void Contact(Vector3 p,float air){
             contact.gameObject.SetActive(air<.72f);
             p.y=.003f;
@@ -115,20 +119,20 @@ sealed partial class Plaza {
         strength=Clamp01(strength);
         fright=Max(fright,strength);
         foreach(var a in stock){
-            if(a.model.position.y-a.Support(a.rotation)>.38f)continue;
+            if(a.falling||a.model.position.y-a.Support(a.rotation)>.38f)continue;
             Vector3 delta=a.offset-where;delta.y=0;
             float amplitude=strength*Clamp01(1-delta.magnitude/2.55f)*a.mobility;
             a.velocity+=amplitude*(delta.normalized*1.26f+Vector3.up*3.2f);
         }
     }
     static void Nudge(FloorItem item,Vector3 source,float r,float dt){
-        if(item.offset.y>.15f)return;
+        if(item.falling||item.offset.y>.15f)return;
         var separation=item.offset-source;separation.y=0;
         float overlap=r+item.radius-separation.magnitude;
         if(overlap>0)item.velocity+=separation.normalized*(overlap*87*dt);
     }
     static void Separate(FloorItem a,FloorItem b){
-        if(Abs(a.offset.y-b.offset.y)>.24f)return;
+        if(a.falling||b.falling||Abs(a.offset.y-b.offset.y)>.24f)return;
         Vector3 n=a.offset-b.offset;n.y=0;
         float range=a.radius+b.radius;
         if(n.sqrMagnitude>=range*range)return;
@@ -142,12 +146,112 @@ sealed partial class Plaza {
         Vector3 impulse=n*(-1.34f*close*inv);
         a.velocity+=impulse*a.mobility;b.velocity-=impulse*b.mobility;
     }
+    // Advance the two physical lips before the contact solve. The fault mesh
+    // and its support test use the very same sample spacing and displacement.
+    float faultSlide,faultVisibility,deerBank;
+    bool faultLive;
+    Vector3 leftBank,rightBank;
+    void MoveBanks(float t){
+        if(!faultLive){
+            faultLive=true;
+            deerBank=Sign(Sin(walk));
+            foreach(var item in stock){
+                item.beforeFault=item.offset;
+                item.beforeFault.y=0;
+                item.beforeTurn=item.rotation;
+                item.beforeYaw=item.yaw;
+            }
+        }
+        float rupture=StepAt(t,.074f,.79f),second=StepAt(t,1.217f,1.32f);
+        float shake=GateAt(t,.03f,.21f,1.37f,1.91f);
+        faultSlide=rupture*(.833f+.167f*second+.035f*Sin(t*51)*shake);
+        faultVisibility=1-StepAt(t,1.77f,2.142f);
+        for(int i=0;i<2;i++){
+            int side=2*i-1;
+            var delta=new Vector3(side*faultSlide*.648f,.012f*Sin((t+i)*49)*shake,
+                side*shake*(.083f*Sin(t*29)+.11f*second));
+            slidingStones[i].position=delta;
+            if(i==0)leftBank=delta;else rightBank=delta;
+        }
+        foot.gameObject.SetActive(faultSlide<.025f||faultVisibility<.02f);
+    }
+    static float LipX(Vector3 shift,float z){
+        float row=Clamp01((z-shift.z+4.96f)/13.46f)*144;
+        int k=Min(143,FloorToInt(row));
+        return shift.x+Lerp(BreakEdge(k/144f),BreakEdge((k+1)/144f),row-k);
+    }
+    bool Unsupported(Vector3 p,float clearance){
+        if(!faultLive||faultSlide<.025f||faultVisibility<.02f)return false;
+        return p.x>LipX(leftBank,p.z)+clearance&&p.x<LipX(rightBank,p.z)-clearance;
+    }
+    // The two shocks throw a nearby loose parcel and then a lighter bauble
+    // inwards. They follow the ordinary drag, gravity and landing checks.
+    void QuakeImpulse(bool second){
+        FloorItem nearest=null;
+        float best=float.PositiveInfinity;
+        foreach(var a in stock){
+            if(a.falling||a.offset.y>.13f||(second?a.kind!=2&&a.kind!=3:a.kind!=4))continue;
+            float distance=Abs(a.offset.x)+.63f*Abs(a.offset.z+.55f);
+            if(distance<best){nearest=a;best=distance;}
+        }
+        if(nearest==null)return;
+        Vector3 p=nearest.offset;
+        float duration=second?.52f:.735f;
+        float travel=(1-Exp(-.35f*duration))/.35f;
+        float z=Clamp(p.z-1.27f,-.66f,.84f);
+        float x=(LipX(leftBank,z)+LipX(rightBank,z))*.5f;
+        nearest.velocity=new Vector3((x-p.x)/travel,6.5f*duration-p.y/duration,(z-p.z)/travel);
+    }
+    void Descend(FloorItem item,float dt){
+        // From the instant of support loss the pivot follows the centre of
+        // mass, so a tumbling box no longer rotates around its bottom corner.
+        if(!item.falling){
+            item.dropCentre=item.Position+Vector3.up*item.pivot;
+            item.falling=true;
+            item.contact.gameObject.SetActive(false);
+        }
+        if(item.dropCentre.y< -3.1f)return;
+        item.velocity.y-=13*dt;
+        Vector3 p=item.dropCentre+item.velocity*dt;
+        float low=LipX(leftBank,p.z)+.8f*item.radius;
+        float high=LipX(rightBank,p.z)-.8f*item.radius;
+        if(low<high&&(p.x<low||p.x>high)){
+            p.x=Clamp(p.x,low,high);
+            item.velocity.x*=-.21f;
+        }
+        item.dropCentre=p;
+        item.rotation=Quaternion.Euler(dt*131,dt*68,dt*Sign(item.beforeFault.x)*189)*item.rotation;
+        if(p.y< -3.1f)item.model.gameObject.SetActive(false);
+    }
+    void RestoreFloor(){
+        if(!faultLive)return;
+        faultLive=false;
+        foot.gameObject.SetActive(true);
+        foreach(var item in stock){
+            if(!item.falling)continue;
+            item.offset=item.beforeFault;
+            item.velocity=Vector3.zero;
+            item.rotation=item.beforeTurn;
+            item.yaw=item.beforeYaw;
+            item.falling=false;
+            item.airPosition=item.Position;
+            item.model.SetPositionAndRotation(item.Position,item.rotation);
+            item.model.gameObject.SetActive(true);
+            item.Contact(item.Position,0);
+        }
+    }
     void GroundStep(float dt,Nicholas santa){
+        if(winterId==31)MoveBanks(WinterAct.Get(31).Local(time-winterStart));
         Vector3 left=santa.BootL,right=santa.BootR;
         // Follow the path tangent, keeping hooves on the stones throughout a turn.
-        float rate=.36f+.66f*fright;
+        float rate=faultLive?0:.36f+.66f*fright;
         walk+=dt*rate;
         float x=1.39f*Sin(walk),z=2.38f-.40f*Sin(walk)-.61f*Cos(walk);
+        if(faultLive){
+            // Keep the deer on its original bank, clear of the spreading gap.
+            float outwards=StepAt(faultSlide,0,.54f)*faultVisibility;
+            x=Lerp(x,deerBank*Max(Abs(x),1.33f),outwards);
+        }
         if(cam.aspect>1)z=1.7f+.66f*(z-2.38f);
         var tangent=new Vector3(1.39f*Cos(walk),0,-.40f*Cos(walk)+.61f*Sin(walk));
         stride+=dt*rate*tangent.magnitude*13.4f;
@@ -156,11 +260,12 @@ sealed partial class Plaza {
         var facing=Quaternion.LookRotation(tangent,Vector3.up);
         deer.SetPositionAndRotation(new Vector3(x,0,z),facing);
         deerContact.SetPositionAndRotation(new Vector3(x,.002f,z),facing*Quaternion.Euler(90,0,0));
-        deerContact.localScale=new Vector3(.79f,1.5f,1);
+        deerContact.localScale=Unsupported(deer.position,-.36f)?Vector3.zero:new Vector3(.79f,1.5f,1);
         int steps=Max(1,CeilToInt(dt*90));
         float h=dt/steps;
         for(int step=0;step<steps;step++){
             foreach(var item in stock){
+                if(item.falling){Descend(item,h);continue;}
                 Nudge(item,deer.position,.205f,h);
                 // Only a boot at prop height can push it. The spine and head
                 // never participate, so lifting the avatar cannot displace gifts.
@@ -173,6 +278,11 @@ sealed partial class Plaza {
                 v.x*=friction;v.z*=friction;
                 if(up)v.y-=13*h;
                 var p=item.offset+v*h;
+                if(p.y<=0&&Unsupported(p,.14f*item.radius)){
+                    item.velocity=v;
+                    Descend(item,h);
+                    continue;
+                }
                 if(p.y<=0){p.y=0;v.y=v.y<-.72f?-v.y*.24f:0;}
                 float edge=.238f*(6+p.z)-item.radius;
                 if(Abs(p.x)>edge){p.x=Sign(p.x)*edge;v.x=-Sign(p.x)*Abs(v.x)*.30f;}
@@ -204,7 +314,8 @@ sealed partial class Plaza {
             var position=a.Position;
             a.model.SetPositionAndRotation(position,a.rotation);
             if(a.kind!=4)a.model.localScale=Vector3.one*a.size;
-            a.Contact(position,a.offset.y);
+            if(a.falling||Unsupported(position,-.72f*a.radius))a.contact.gameObject.SetActive(false);
+            else a.Contact(position,a.offset.y);
         }
     }
 }

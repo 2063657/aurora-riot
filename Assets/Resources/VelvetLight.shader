@@ -5,6 +5,7 @@ Shader "North/VelvetLight" {
  _Tint ("Tint",Color)=(1,1,1,1)
  _Metal ("Metal",Float)=0
  _Fabric ("Embroidery",Float)=0
+ [HideInInspector] _LooseCollar ("Detached jacket",Float)=0
  [HideInInspector] _Stain ("Soot, snow, flash",Vector)=(0,0,0,0)
  [HideInInspector] _BrowXYZ ("Head position",Vector)=(0,0,0,0)
  [HideInInspector] _Costume ("Glass, static, hat, socks",Vector)=(0,0,0,0)
@@ -19,7 +20,7 @@ Shader "North/VelvetLight" {
  #pragma target 3.0
  #include "UnityCG.cginc"
  sampler2D _MainTex,_Weave;
- float4 _BellPlane;float _Fabric,_Metal,_DeepPit,_CreamAge;
+ float4 _BellPlane;float _Fabric,_LooseCollar,_Metal,_DeepPit,_CreamAge;
  float _PlazaRime;float4 _Tint, _Weather, _Stain, _BrowXYZ;
  struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 w:TEXCOORD1; float3 n:TEXCOORD2; float4 t:TEXCOORD3; float2 sock:TEXCOORD4;float3 rest:TEXCOORD5;};
  float4 _Costume;
@@ -161,6 +162,10 @@ Shader "North/VelvetLight" {
  float3 v=normalize(_WorldSpaceCameraPos-i.w);
  float3 key=normalize(float3(-.64,.96,-.86)),fill=normalize(float3(.83,.38,-.35));
  float3 base=tex2D(_MainTex,i.uv).rgb*_Tint.rgb;
+ // Thin collar triangles share space with the animated beard. Cut only
+ // the red velvet remaining along that boundary when the coat is off.
+ if(_LooseCollar>.5 && abs(i.rest.x)<.39 && i.rest.y>1.32 && i.rest.y<1.81
+    && base.r>.11 && base.r>1.94*base.g && base.r>1.8*base.b) discard;
  if(i.sock.x>.001){
     float band=smoothstep(.39,.57,frac(i.sock.y*16.));
     float thread=.918+.082*sin(i.sock.y*760.);

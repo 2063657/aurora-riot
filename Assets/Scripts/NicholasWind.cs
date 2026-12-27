@@ -7,7 +7,7 @@ sealed partial class Nicholas {
     // Split only the index buffer. Retain the rig, finger weights, face shapes,
     // bind poses and UV seams for every triangle that stays on the actor.
     Mesh winterSuit, gustSuit, coatMesh, windPose;
-    Transform bareParts, jacket, belly, neckSkin, beltSkin, waistSkin, navel, buckle;
+    Transform bareParts, jacket, belly, neckSkin, beltSkin, waistSkin, navel;
     readonly Transform[] shoulders=new Transform[2], biceps=new Transform[2], forearms=new Transform[2];
     readonly List<Vector3> currentPose=new List<Vector3>();
     Vector3[] coatBind, coatPoints;
@@ -69,7 +69,7 @@ sealed partial class Nicholas {
         bareParts=new GameObject("Gust silhouette").transform;
         bareParts.gameObject.SetActive(false);
         var warm=Art.Mat("VelvetLight",new Color(1,.647f,.494f));
-        var leather=Art.Mat("VelvetLight",new Color(.128f,.048f,.032f));
+        var wool=Art.Mat("VelvetLight",new Color(.576f,.04f,.061f));
         var shade=Art.Mat("VelvetLight",new Color(.68f,.337f,.21f));
         var oval=Art.Surface(32,24,(u,v)=>{
             float a=u*PI*2;
@@ -89,13 +89,8 @@ sealed partial class Nicholas {
             float a=u*2*PI;
             float rim=1-.14f*Pow(Abs(2*v-1),6);
             return V(.491f*Cos(a)*rim,.145f*(v-.5f),.376f*Sin(a)*rim);
-        }),leather,bareParts);
+        }),wool,bareParts);
         waistSkin=Piece("Closed waist seam",warm);
-        buckle=Art.Show("Belt clasp",Art.Surface(32,16,(u,v)=>{
-            float a=u*2*PI,b=v*PI;
-            float Square(float x)=>Sign(x)*Pow(Abs(x),.28f);
-            return V(.101f*Square(Cos(a)*Sin(b)),-.063f*Square(Cos(b)),.019f*Square(Sin(a)*Sin(b)));
-        }),Art.Metal(new Color(1,.685f,.218f)),bareParts);
         navel=Piece("Navel",shade);navel.localScale=V(.018f,.012f,.008f);
         for(int i=0;i<arms.Length;i++){
             shoulders[i]=Piece("Shoulder",warm);
@@ -109,10 +104,11 @@ sealed partial class Nicholas {
     }
     void GustCostume(float age){
         if(jacket==null)return;
-        bool show=stunt==15&&age>.354f&&age<1.085f;
+        bool show=stunt==15&&age>.354f&&age<1.84f;
         if(show!=coatOut){
             coatOut=show;
             skin.sharedMesh=show?gustSuit:winterSuit;
+            suit.SetFloat("_LooseCollar",show?1:0);
             jacket.gameObject.SetActive(show);bareParts.gameObject.SetActive(show);
         }
         if(!show)return;
@@ -124,7 +120,12 @@ sealed partial class Nicholas {
         beltSkin.SetPositionAndRotation(waist.position+low*V(0,.086f,-.057f),low);
         waistSkin.SetPositionAndRotation(waist.position+low*V(0,.114f,-.055f),low);
         waistSkin.localScale=V(.445f,.171f,.343f);
-        buckle.SetPositionAndRotation(beltSkin.position+low*V(0,0,-.377f),low);
+        // The buckle travels with the jacket. The red waistband tucks
+        // under its hem as the arms extend through the sleeves.
+        float dressing=Ease(age,1.713f,1.837f);
+        beltSkin.localScale=Vector3.one*(1-.37f*dressing);
+        waistSkin.localScale*=1-.35f*dressing;
+        belly.localScale=Vector3.one*(1-.29f*dressing);
         navel.position=chest.position+body*V(0,-.158f,-.338f);
         WindLimb(neckSkin,chest.position+body*Vector3.up*.183f,joints["Head"].position,.173f,.123f);
         for(int i=0;i<arms.Length;i++){
@@ -138,11 +139,22 @@ sealed partial class Nicholas {
 
         // During liftoff and re-entry blend from the exact moving sleeve pose.
         // The two armholes then collapse and the loose cuffs flap in the gust.
-        float fly=Beat(age,.354f,.542f,.864f,1.085f);
-        float u=InverseLerp(.354f,1.085f,age);
-        Vector3 centre=Vector3.Lerp(chest.position,
-            V(1.14f*Sin(PI*2*u+.12f),2.59f+.42f*Sin(u*PI),-.53f),fly);
-        Quaternion spin=Quaternion.Euler(13*Sin(PI*u),29*Sin(11*u),-360*u-33);
+        float fly=Beat(age,.354f,.542f,1.693f,1.837f);
+        float u=InverseLerp(.354f,1.085f,Min(.819f,age));
+        float fall=InverseLerp(.819f,1.13f,age);
+        float settle=Ease(age,1.08f,1.16f),grip=Ease(age,1.391f,1.507f);
+        float lift=Ease(age,1.47f,1.714f);
+        float rest=settle*(1-lift);
+        var airborne=V(1.14f*Sin(PI*2*u+.12f),2.59f+.42f*Sin(u*PI),-.53f);
+        var ground=V(-.414f,.09f,-.651f);
+        var free=Vector3.Lerp(airborne,ground,fall*fall);
+        free.y+=.072f*Arc(age,1.13f,1.226f);
+        var hands=(Left+Right)*.5f;
+        var picked=hands+V(0,-.041f-.215f*lift,-.026f-.103f*lift);
+        var centre=Vector3.Lerp(chest.position,Vector3.Lerp(free,picked,grip),fly);
+        var spin=Quaternion.Euler(13*Sin(PI*u),29*Sin(11*u),-360*u-33);
+        spin=Quaternion.Slerp(spin,Quaternion.Euler(90,12,0),Ease(age,.819f,1.113f));
+        spin=Quaternion.Slerp(spin,Quaternion.Euler(2,0,-13),lift);
         Quaternion turn=Quaternion.Slerp(body,spin,fly);
         Matrix4x4 toLocal=Matrix4x4.TRS(centre,turn,Vector3.one).inverse*skin.transform.localToWorldMatrix;
         if(fly<.9999f){
@@ -152,9 +164,12 @@ sealed partial class Nicholas {
         for(int i=0;i<coatBind.Length;i++){
             Vector3 p=coatBind[i];
             float seam=Max(0,Abs(p.x)-.31f);
-            p.y+=seam*(-.6f+.31f*Sin(31*age+p.x*6));
-            p.z=.56f*p.z+.082f*Sin(25*age+p.x*8+p.y*4);
-            p.x+=.102f*Sin(17*age-p.y*5);
+            float flap=1-settle;
+            p.y+=seam*(-.6f+.31f*flap*Sin(31*age+p.x*6));
+            p.z=Lerp(.56f*p.z+.082f*flap*Sin(25*age+p.x*8+p.y*4),
+                .139f*p.z+.023f*Sin(23*p.x+11*p.y),rest);
+            p.x+=.102f*flap*Sin(17*age-p.y*5);
+            p.x*=1-.32f*rest;
             p*=.82f;
             if(fly<.9999f){
                 // Shift the animated surface with the coat before releasing it.

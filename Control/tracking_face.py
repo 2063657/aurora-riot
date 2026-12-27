@@ -185,7 +185,7 @@ def main():
     latest={};hand_time=-1.;sample_ts=-1.;hand_count=0
     hits=[0,0]
     sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
-    target=('127.0.0.1',15197)
+    target=('127.0.0.1',15199)
     if not args.check:sock.bind(('127.0.0.1',0))
     sock.setblocking(False)
     try:
