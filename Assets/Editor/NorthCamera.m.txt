@@ -1,0 +1,42 @@
+// App-local launcher. No frames or image buffers pass to the player.
+#import <Foundation/Foundation.h>
+#import <AVFoundation/AVFoundation.h>
+#import <signal.h>
+static NSTask *tracker;
+int NC_Permission(int ask) {
+    AVAuthorizationStatus a=[AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo];
+    if(a==AVAuthorizationStatusAuthorized)return 1;
+    if(a!=AVAuthorizationStatusNotDetermined)return -1;
+    if(ask)[AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted){}];
+    return 0;
+}
+int NC_Running(void) { return tracker && tracker.isRunning; }
+int NC_Launch(int test) {
+    @autoreleasepool {
+        if(NC_Running())return 0;
+        if(!test && NC_Permission(0)!=1)return 1;
+        NSURL *dir=[[[NSBundle mainBundle].bundleURL URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"Control" isDirectory:YES];
+        NSString *python=@"/opt/homebrew/opt/python@3.13/bin/python3.13";
+        NSFileManager *files=NSFileManager.defaultManager;
+        if(![files isExecutableFileAtPath:python])return 2;
+        for(NSString *file in @[@"tracking_face.py", @"stable_arms.py", @"fingers.py", @".runtime", @"hand_landmarker.task", @"face_landmarker.task", @"pose_landmarker_full.task"])
+            if(![files isReadableFileAtPath:[dir URLByAppendingPathComponent:file].path])return 3;
+        NSTask *task=[[NSTask alloc] init];
+        task.executableURL=[NSURL fileURLWithPath:python];
+        task.currentDirectoryURL=dir;
+        task.arguments=@[@"-B", @"-S", @"tracking_face.py", @"--game-pid", @(NSProcessInfo.processInfo.processIdentifier).stringValue, test?@"--loopback-test":@"--camera=0"];
+        task.standardInput=[NSFileHandle fileHandleWithNullDevice];
+        task.standardOutput=[NSFileHandle fileHandleWithNullDevice];
+        NSError *error=nil;
+        if(![task launchAndReturnError:&error])return 4;
+        tracker=task;
+        return 0;
+    }
+}
+void NC_Stop(int hard) {
+    if(!NC_Running())return;
+    @try {
+        if(hard) kill(tracker.processIdentifier,SIGKILL);
+        else [tracker terminate];
+    } @catch(NSException *e) { /* already stopped */ }
+}

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>极光失控 · 雪浪版 v0.1.42</title>
+<style>
+*{box-sizing:border-box}
+body{background:radial-gradient(90% 45% at 74% 0%,#214260 0%,transparent 85%),#091221;font:16px/1.5 system-ui,sans-serif;color:#f8f4e8;margin:0;min-height:100vh;display:grid;place-items:center}
+main{width:min(590px,94vw);padding:32px 12px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:32px} header b{font-size:44px;color:#ffdb83} h1{font-size:29px;margin:0;letter-spacing:.05em}
+small{font-size:12px;color:#91cdd3;letter-spacing:.18em}p{font-size:14px;color:#acd1df}
+section{border-top:1px solid #46627c;padding:20px 0}
+.row{display:flex;align-items:center;gap:12px}h2{margin:0 0 14px;font-size:16px;font-weight:600;color:#cfddf1}
+input,button{font:inherit;color:inherit;cursor:pointer;border-radius:12px;border:1px solid #476279;transition:.15s}
+input{width:100%;min-width:84px;cursor:text;background:#0b1a30;padding:12px}
+button{padding:12px 17px;flex:1;white-space:nowrap;background:#213b54;font-weight:600}
+button:hover{background:#325677;border-color:#a7d6e9}button:active{transform:scale(.95)}
+#badge{border:2px solid #ffdc81;border-radius:50%;padding:0;overflow:hidden;flex:0 0 auto;width:68px;height:68px}
+canvas{display:block;width:64px;height:64px}
+#like,#full{background:#174038;border-color:#338479}#send{background:#ffdb86;color:#182131}
+output{display:block;color:#ffdf9a;min-height:26px}
+@media(max-width:460px){.row{gap:6px}button{padding:12px 9px;font-size:15px}}
+#preview{display:none}body.split{display:flex;justify-content:center;align-items:center;gap:24px;padding:0 20px}body.split #preview{display:block;position:sticky;top:2vh;width:min(44vw,54vh);align-self:flex-start}video{width:100%;max-height:94vh;object-fit:contain;background:#091221;border-radius:16px}.share{padding:9px 16px;background:#213b54;font-size:14px}#tip{display:block;margin:8px 0;font-size:13px;letter-spacing:0}@media(max-width:870px){body.split{display:grid}body.split #preview{position:static;width:100%}video{max-height:50vh}}
+#tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}#tools button{padding:8px 2px;font-size:14px}kbd{display:inline-block;color:#f3d187;margin-right:6px}summary{cursor:pointer;font-size:14px;color:#b6d1e4}header{margin-bottom:10px}section{padding:12px 0}output{position:sticky;bottom:0;background:#091221;padding:8px}#connection{color:#8df1ce}button:disabled{opacity:.5}#tools button.active{background:#176159}
+main{padding:20px 10px 10px} header b{font-size:35px} header h1{font-size:24px}
+header small{letter-spacing:.22em;font-size:10px;color:#8fbdcf}
+#connection{display:block;font-size:13px;padding-bottom:9px}
+#tools{grid-template-columns:repeat(auto-fit,minmax(94px,1fr))}
+#tools button{font-size:13px;padding-block:7px}#readout{margin:0 0 10px}
+.caption{font-size:12px;font-weight:400;color:#a3bdcf;float:right;letter-spacing:.02em}
+h2{margin-bottom:8px;color:#ffdea0}
+#chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-top:9px}
+#chips button{padding:10px 2px;line-height:1.25;font-size:16px}
+#chips span{display:block;font-size:11px;color:#b2d6e7;font-weight:400;margin-top:4px}
+#meters{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:10px}
+#meters label{display:flex;align-items:center;font-size:14px;gap:8px;color:#d3e6f3}
+#meters b{color:#fff1c6;margin-left:auto;font-variant-numeric:tabular-nums}
+progress{width:100%;height:6px;appearance:none;display:block;margin-top:6px;border:0;border-radius:8px;background:#27425d;overflow:hidden}
+progress::-webkit-progress-bar{background:#27425d}progress::-webkit-progress-value{background:#ffdb8a}progress::-moz-progress-bar{background:#ffdb8a}
+#mine::-webkit-progress-value{background:#ff8c99}
+#boost{background:#4a3957;border-color:#876297}
+#party{margin:8px 0 0;font-size:13px;color:#a2c3d0}
+#tools button.active{background:#14614d}
+.row{gap:8px}button{padding:9px 10px;font-size:15px}input{padding:9px 10px}
+#badge{width:54px;height:54px}canvas{width:50px;height:50px}
+output{border-top:1px solid #36526b;padding:10px 0;font-size:14px;z-index:2}
+@media(max-width:455px){#chips{gap:4px}#chips button{font-size:14px}#chips span{font-size:10px}#meters{gap:9px}#meters label{font-size:12px}.row{gap:5px}button{padding:9px 5px;font-size:14px}.caption{font-size:11px}header h1{font-size:21px}}
+
+#launch{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:7px;border-radius:22px;font-size:14px;border-color:#f6dd94;background:linear-gradient(#ffebae,#f7bd64);padding:10px 18px;color:#331e0d;box-shadow:0 4px 22px #ffca6528}
+#launch[data-ready]{background:#163649;color:#b6eee5;border-color:#48818d;box-shadow:none}
+#launch:before{content:"";border-left:9px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#launch[data-ready]:before{width:7px;height:7px;border-radius:50%;background:#92edd1;border:none}
+#connection{color:#9dd9cf}button:focus-visible{outline:3px solid #f1c066}button:disabled{opacity:.54;cursor:default}
+#chips button{padding:7px 1px 6px;font-size:14px;background:linear-gradient(160deg,#234058,#142c45);border-color:#3a5671}
+#chips button:hover{background:#284d62;border-color:#ffdc81}
+#chips span{font-size:10px;letter-spacing:.04em;color:#9cd4d5}
+#chips button.fired{border-color:#ffe6ab;background:#285356}
+#chips{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+@media(max-width:530px){#chips{grid-template-columns:repeat(5,minmax(0,1fr))}header{gap:6px}header b{display:none}header h1{font-size:19px}#launch{padding:8px 12px}}
+@media(max-width:405px){#chips{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head><body>
+<aside id="preview"><video muted autoplay playsinline></video></aside><main><header><b>✦</b><div><small>AURORA RIOT　/　LOCAL</small><h1>极光失控 · 雪浪版 v0.1.42</h1></div><button id="launch" title="打开本目录下的极光雪浪版 v0.1.42游戏">启动游戏</button></header>
+<strong id="connection">连接游戏中…</strong><section><h2>模拟观众<span class="caption">换昵称可测试多人接力</span></h2><div class="row">
+<button id="badge" title="选择头像" aria-label="选择头像"><canvas width="80" height="80"></canvas></button>
+<input aria-label="观众昵称" maxlength="14" placeholder="观众昵称" id="who" value="北极光">
+<button id="choose">换头像</button><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="file"></div></section>
+
+<section><h2>点赞回礼<span class="caption" id="queue">每满一轮可再次触发</span></h2>
+<div id="meters"><div><label>每 5 赞开礼盒<b id="solo">— / 5</b></label><progress id="mine" value="0" max="5"></progress></div><div><label>全场礼物雨<b id="group">— / 50</b></label><progress id="all" value="0" max="50"></progress></div></div>
+<div class="row"><button id="like">点赞 +1</button><button id="full">点赞 +5</button><button id="boost" title="模拟没有昵称的全场点赞，只计入全场">全场助力 +45</button></div>
+<p id="party">试双重庆典时，先清场，点全场助力 +45，再用当前昵称点 +5。</p></section>
+<section><h2>弹幕口令<span class="caption">点击发送 · 悬停看动作说明</span></h2><form class="row"><input id="msg" maxlength="15" value="下雪" aria-label="弹幕"><button id="send" type="submit">发送弹幕</button></form><div id="chips"><button data-word="下雪" title="弹幕输入“下雪”，大雪扑面。Chat SNOW for a snow squall.">下雪<span>SNOW</span></button><button data-word="撞屏" title="弹幕输入“撞屏”，让他一头撞上玻璃。Chat SPLAT to squish Santa.">撞屏<span>SPLAT</span></button><button data-word="爆竹" title="弹幕输入“爆竹”，炸他一脸灰。Chat BANG to pop a firecracker.">爆竹<span>BANG</span></button><button data-word="地震" title="弹幕输入“地震”，地裂开，他掉进深渊。Chat QUAKE to split the ground.">地震<span>QUAKE</span></button><button data-word="跳跃" title="弹幕输入“跳跃”，落地震裂广场。Chat JUMP to crack the ice.">跳跃<span>JUMP</span></button><button data-word="泡泡糖" title="弹幕输入“泡泡糖”，吹破大泡泡。Chat BUBBLE to pop the gum.">泡泡糖<span>BUBBLE</span></button><button data-word="冰雹" title="弹幕输入“冰雹”，砸得他抱头蹲下。Chat HAIL for a hailstorm.">冰雹<span>HAIL</span></button><button data-word="闪电" title="弹幕输入“闪电”，劈出一身黑灰。Chat ZAP to zap Santa.">闪电<span>ZAP</span></button><button data-word="驯鹿冲刺" title="弹幕输入“驯鹿冲刺”，拖着他转三圈再甩开。Chat RUSH for a reindeer dash.">驯鹿冲刺<span>RUSH</span></button><button data-word="爆米花" title="弹幕输入“爆米花”，爆出满怀玉米花。Chat POPCORN to bury Santa.">爆米花<span>POPCORN</span></button><button data-word="打滑" title="弹幕输入“打滑”，刹不住，仰面摔倒。Chat SLIP to skate on ice.">打滑<span>SLIP</span></button><button data-word="敲钟" title="弹幕输入“敲钟”，大钟扣住他。Chat BELL to trap Santa.">敲钟<span>BELL</span></button><button data-word="雪崩" title="弹幕输入“雪崩”，让雪浪淹没他。Chat AVALANCHE for a snow wave.">雪崩<span>AVALANCHE</span></button><button data-word="狂风" title="弹幕输入“狂风”，吹跑圣诞外套。Chat GUST to blow Santa away.">狂风<span>GUST</span></button><button data-word="礼物堆" title="弹幕输入“礼物堆”，礼盒压垮他。Chat STACK to pile up gifts.">礼物堆<span>STACK</span></button><button data-word="奶油" title="弹幕输入“奶油”，送他一脸奶油。Chat PIE to throw a pie.">奶油<span>PIE</span></button><button data-word="磁铁" title="弹幕输入“磁铁”，吸住他的腰带。Chat MAGNET to yank his belt.">磁铁<span>MAGNET</span></button><button data-word="弹飞" title="弹幕输入“弹飞”，踩中弹簧飞上天。Chat LAUNCH to flip the floor.">弹飞<span>LAUNCH</span></button><button data-word="喷嚏" title="弹幕输入“喷嚏”，喷嚏吹飞礼盒和小鹿。Chat ACHOO to make him sneeze.">喷嚏<span>ACHOO</span></button><button data-word="静电" title="弹幕输入“静电”，电得胡子炸开。Chat STATIC for a fuzzy beard.">静电<span>STATIC</span></button><button data-word="糖浆" title="弹幕输入“糖浆”，黏住两只靴子。Chat STICKY to glue his boots.">糖浆<span>STICKY</span></button><button data-word="砸屏" title="弹幕输入“砸屏”，雪球砸裂玻璃。Chat SMASH to crack the glass.">砸屏<span>SMASH</span></button><button data-word="大雪球" title="弹幕输入“大雪球”，卷着他打滚。Chat SNOWBALL to roll Santa up.">大雪球<span>SNOWBALL</span></button></div></section>
+<section><h2>模拟送礼 · 六种效果</h2>
+<div class="row"><button data-spell="fly">重力反转</button><button data-spell="storm">暴雪龙卷</button><button data-spell="spring">连弹摔坐</button></div>
+<div class="row" style="margin-top:8px"><button data-spell="rocket">烟花冲天</button><button data-spell="ice">冰封炸裂</button><button data-spell="meteor">陨石重击</button></div>
+<button id="rescue" style="width:100%;margin-top:12px;background:#176159;color:white">立即救援 · 让圣诞老人恢复正常</button></section>
+<section><h2>游戏控制</h2><div id="tools"></div><details><summary>？　操作说明与快捷键</summary><p>快捷键在游戏窗口中生效。C 首次开启需允许相机。窗口默认置顶，按 T 可取消或恢复。H 隐藏底部提示。R 清空本局。F、J、V 切换特写，再点一次返回。P、G 演示动作。按数字 1、2、3、9、0 和 B 测试六种礼物，4 救援，5 爆竹、6 下雪、7 跳跃、8 个人点赞 +5。游戏不显示摄像头原始画面。</p></details><p id="readout"></p>
+<button type="button" id="pickWindow" class="share">在网页中预览游戏</button><small id="tip">可选。仅选择 Aurora Riot 游戏窗口，无需共享整个屏幕。</small>
+</section><output aria-live="polite"></output><p>仅在本机模拟互动。动作密集时会排队，点“立即救援”可解除失控。</p></main>
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),ctx=cv.getContext('2d'),result=$('output');
+let custom=false;
+const labels={C:'摄像头',T:'置顶',D:'自动演示',H:'净屏',R:'清场',Tab:'横竖屏',L:'中英文',M:'静音',F:'面部特写',J:'手部特写',V:'侧视',G:'手势演示',P:'表情演示'};
+for(const [key,label] of Object.entries(labels)){
+ const btn=document.createElement('button');btn.innerHTML='<kbd>'+key+'</kbd>'+label;btn.id='op'+key;
+ btn.onclick=async()=>{btn.disabled=true;try{const r=await fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'control',key})});result.value=r.ok?'游戏已接收 · '+label:'未确认操作，请检查游戏';}catch{result.value='操控台已断开'}finally{btn.disabled=false;refresh()}};
+ $('#tools').append(btn);
+}
+const launcher=$('#launch');
+let pending=0,connected=false,checking=false;
+function setConnection(online){
+ connected=online;
+ if(online)pending=0;
+ const waiting=Date.now()<pending;
+ launcher.disabled=waiting;
+ launcher.textContent=waiting?'启动中…':online?'显示游戏':'启动游戏';
+ launcher.toggleAttribute('data-ready',online);
+ document.querySelectorAll('#chips button,#send,#rescue,#like,#full,#boost,[data-spell],#tools button').forEach(b=>b.disabled=!online);
+}
+setConnection(false);
+launcher.onclick=async()=>{
+ pending=Date.now()+11500;setConnection(false);
+ try{
+  const r=await fetch('/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(!r.ok)throw Error(r.status===409?'请先退出旧版游戏':'未能启动，请检查游戏是否还在同一目录');
+  result.value='已请求打开游戏，正在等候连接';
+ }catch(e){pending=0;result.value=e.name==='TypeError'?'请重新双击「打开操控台」':e.message}
+ await refresh();
+};
+async function refresh(){
+ if(checking)return;
+ checking=true;
+ let mismatch=false,dead=false;
+
+ try{
+ const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error();
+ const a=(await r.text()).split('|');if(a.length!==10)throw Error();
+ const edition=await (await fetch('/edition',{cache:'no-store'})).text();
+ if(edition!=='winter/'+a[0]){mismatch=true;throw Error()}
+ const name=$('#who').value.trim().replace(/^@+/,'');
+ const reading=await fetch('/progress?name='+encodeURIComponent(name),{cache:'no-store'});
+ const p=(await reading.text()).split('|').map(Number);
+ if(!reading.ok||p.length!==4||p.some(n=>!Number.isFinite(n)))throw Error();
+ if(name!==$('#who').value.trim().replace(/^@+/,''))return;
+ $('#solo').textContent=p[0]+' / 5';$('#mine').value=p[0];$('#group').textContent=p[1]+' / 50';$('#all').value=p[1];
+ $('#queue').textContent=['每满一轮可再次触发','正在送出专属礼盒','全场礼物雨进行中','双重庆典中'][p[3]]+(p[2]?' · 待播放 '+p[2]:'');
+ if(pending)result.value='游戏已连接，可以开始互动了';
+ setConnection(true);
+ $('#connection').textContent='已连接　'+a[0]+'　·　'+a[1]+' 帧/秒　·　'+a[4]+(a[5].includes('待播放')?'　·　'+a[5].split(' · ')[1]:'');
+ $('#readout').textContent=a.slice(5).join(' · ')+' '+a[3];
+ $('#opC').textContent=a[2];
+ for(const [key,idx,val] of [['T',6,'已置顶'],['D',5,'演示中'],['M',9,'静音'],['H',7,'净屏']])$('#op'+key).classList.toggle('active',a[idx]===val)
+ }catch(e){
+ dead=e.name==='TypeError';setConnection(false);
+ $('#connection').textContent=dead?'操控台已断开，请双击「打开操控台」':mismatch?'检测到旧版游戏，请先退出旧版':Date.now()<pending?'正在等待极光雪浪版 v0.1.42连接…':'游戏未运行，点击右上角「启动游戏」';$('#readout').textContent='';$('#solo').textContent='— / 5';$('#group').textContent='— / 50';$('#mine').value=$('#all').value=0;$('#queue').textContent='等待游戏连接';}finally{checking=false}
+}
+refresh();setInterval(refresh,1100);
+function draw(){if(custom)return;ctx.fillStyle='#2a6070';ctx.fillRect(0,0,80,80);ctx.fillStyle='#ffe7a3';ctx.font='bold 40px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(Array.from($('#who').value.replace(/^@/,'').trim())[0]||'✦',40,40)}
+let changeTimer;draw();$('#who').oninput=()=>{custom=false;draw();clearTimeout(changeTimer);changeTimer=setTimeout(refresh,180)};$('#badge').onclick=$('#choose').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;
+ try{let img=await createImageBitmap(f);let w=img.width,h=img.height,r=Math.min(w,h);ctx.clearRect(0,0,80,80);ctx.drawImage(img,(w-r)/2,(h-r)/2,r,r,0,0,80,80);custom=true;img.close()}catch(err){result.value='请选择有效图片'}
+};
+async function cast(type,label,data={}){
+ if(!connected){result.value="请先启动游戏";return}
+ let name=$('#who').value.trim().replace(/^@+/,'');if(!name&&data.name!=='' ){result.value='请填写昵称';return}
+ let avatar=data.name===''?'':cv.toDataURL('image/png').split(',')[1];
+ try{
+ let r=await fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,type,avatar,...data})});
+ result.value=r.ok?'游戏已接收　'+(data.name===''?'':('@'+name+' · '))+label:'游戏未确认，请检查连接。';
+ }catch{result.value='导播服务已关闭。'}finally{if(type==='like')refresh()}
+}
+document.querySelectorAll('[data-spell]').forEach(b=>b.onclick=()=>cast('gift',b.textContent,{spell:b.dataset.spell}));
+document.querySelectorAll('[data-word]').forEach(b=>b.onclick=()=>{b.classList.add('fired');setTimeout(()=>b.classList.remove('fired'),450);cast('chat',b.dataset.word,{message:b.dataset.word})});
+$('#rescue').onclick=()=>cast('chat','立即救援',{message:'救援'});
+$('form').onsubmit=e=>{e.preventDefault();let message=$('#msg').value.trim();if(message)cast('chat',message,{message})};
+$('#like').onclick=()=>cast('like','点赞 +1',{count:1});$('#full').onclick=()=>cast('like','点赞 +5',{count:5});
+$('#boost').onclick=()=>cast('like','全场助力 +45',{name:'',count:45});
+const video=document.querySelector('video'),pick=$('#pickWindow'),tip=$('#tip');
+function endPreview(){
+ const stream=video.srcObject;video.srcObject=null;
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ document.body.classList.remove('split');
+ pick.textContent="在网页中预览游戏";tip.textContent="预览已关闭，仍可发送互动。";
+}
+pick.onclick=async()=>{
+ if(video.srcObject){endPreview();return}
+ if(!navigator.mediaDevices?.getDisplayMedia){tip.textContent='请在 Chrome 打开本机导播台。';return}
+ try{
+ const stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:"window",frameRate:{max:30}},audio:false,monitorTypeSurfaces:"exclude",selfBrowserSurface:"exclude"});
+ const track=stream.getVideoTracks()[0];
+ if(track.getSettings().displaySurface!=="window"){stream.getTracks().forEach(t=>t.stop());tip.textContent="请在窗口列表只选 Aurora Riot。";return}
+ video.srcObject=stream;track.onended=endPreview;
+ document.body.classList.add('split');pick.textContent="停止窗口预览";tip.textContent="仅本机预览，不录制、不上传。";
+ }catch{tip.textContent='未开启预览，可以继续在独立窗口试玩。'}
+};
+window.addEventListener('pagehide',endPreview);
+</script></body></html>

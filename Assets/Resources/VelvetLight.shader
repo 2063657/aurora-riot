@@ -1,0 +1,206 @@
+Shader "North/VelvetLight" {
+ Properties {
+ _MainTex ("Cloth", 2D)="white"{}
+ _Weave ("Normal", 2D)="gray"{}
+ _Tint ("Tint",Color)=(1,1,1,1)
+ _Metal ("Metal",Float)=0
+ _Fabric ("Embroidery",Float)=0
+ [HideInInspector] _Stain ("Soot, snow, flash",Vector)=(0,0,0,0)
+ [HideInInspector] _BrowXYZ ("Head position",Vector)=(0,0,0,0)
+ [HideInInspector] _Costume ("Glass, static, hat, socks",Vector)=(0,0,0,0)
+ }
+ SubShader {
+ Tags {"Queue"="Geometry" "RenderType"="Opaque"}
+ Pass {
+ Cull Off
+ CGPROGRAM
+ #pragma vertex vert
+ #pragma fragment frag
+ #pragma target 3.0
+ #include "UnityCG.cginc"
+ sampler2D _MainTex,_Weave;
+ float4 _BellPlane;float _Fabric,_Metal,_DeepPit,_CreamAge;
+ float _PlazaRime;float4 _Tint, _Weather, _Stain, _BrowXYZ;
+ struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 w:TEXCOORD1; float3 n:TEXCOORD2; float4 t:TEXCOORD3; float2 sock:TEXCOORD4;float3 rest:TEXCOORD5;};
+ float4 _Costume;
+ float4x4 _SockL,_SockR;
+ float4x4 _HeadFrame;float4 _Animal;float _Stride;
+ V vert(appdata_full v) {
+ if(_Animal.w>0){
+    float3 foot=v.vertex.xyz;
+    float4 w=mul(unity_ObjectToWorld,v.vertex);
+    float wgt=1-smoothstep(.04,.32,w.y);
+    float phase=_Stride+3.14159*step(0,foot.x*foot.z);
+    w.y+=wgt*.054*max(0,sin(phase));
+    w.xyz+=wgt*.073*cos(phase)*normalize(unity_ObjectToWorld._m02_m12_m22);
+    v.vertex=mul(unity_WorldToObject,w);
+ }
+ V o;o.rest=v.texcoord3.xyz;o.uv=v.texcoord.xy;o.w=mul(unity_ObjectToWorld,v.vertex).xyz;
+ o.n=UnityObjectToWorldNormal(v.normal);o.sock=float2(0,0);
+ if(_Fabric>.5 && dot(_Costume.xyw,float3(1,1,1))>.0001){
+    float3 h=mul((float3x3)_HeadFrame,o.w-_BrowXYZ.xyz);
+    if(_Costume.y>0 && o.uv.x<1.5){
+        // Only white fibre below the mouth. The field is evaluated in head
+        // coordinates so the charged locks stay attached as the head shakes.
+        float wool=smoothstep(.16,.53,tex2Dlod(_MainTex,float4(o.uv,0,0)).g);
+        float mask=wool*(1-smoothstep(.115,.189,h.y))*smoothstep(-.141,-.025,h.y)
+                 *(1-smoothstep(-.188,-.112,h.z))*(1-smoothstep(.157,.227,abs(h.x)));
+        float lockWave=.9+.095*sin(h.x*122+h.y*22)+.055*sin(h.y*148-h.x*31);
+        float3 displacement=float3(1.26*h.x,(h.y-.12)*.50,-.079)*mask*lockWave*_Costume.y;
+        o.w+=mul(displacement,(float3x3)_HeadFrame);
+    }
+    if(_Costume.x>0){
+        // Preserve a fraction of the depth between eyelids, irises and skin
+        // while compressing the nose and the palms against one world plane.
+        float plane=-4.850;
+        float pressure=smoothstep(.0,.057,plane+.019-o.w.z)*_Costume.x;
+        float hand=step(8.,o.uv.x);
+        float cheek=1-smoothstep(.126,.229,abs(h.x));
+        o.w.x+=pressure*lerp(.18*h.x*cheek,.007*sign(h.x),hand);
+        o.w.y+=pressure*lerp(-.092*(h.y-.24),.009,hand);
+        o.w.z+=max(0,plane-o.w.z)*_Costume.x*.79;
+        // The gloves contact the pane first. Preserve their depth order over
+        // the beard, particularly in the web between the thumbs and palms.
+        if(hand>.5){
+            o.w.z=lerp(o.w.z,plane-.089+.15*(h.z+.265),_Costume.x);
+            o.w.x=lerp(o.w.x,.164*sign(h.x)+.77*(h.x-.164*sign(h.x)),_Costume.x);
+        }
+        o.n=normalize(lerp(o.n,float3(0,0,-1),pressure*.46));
+    }
+    if(_Costume.w>.0001){
+        float3 a=mul(_SockL,float4(o.w,1)).xyz,b=mul(_SockR,float4(o.w,1)).xyz;
+        float useR=step(dot(b,b),dot(a,a));
+        float3 local=lerp(a,b,useR);
+        float m=(1-smoothstep(.061,.123,local.y))*(1-smoothstep(.258,.33,length(local)))*_Costume.w;
+        float3 shift=-m*local*float3(.25,.13,.16);
+        o.w+=lerp(mul(shift,(float3x3)_SockL),mul(shift,(float3x3)_SockR),useR);
+        o.sock=float2(m,local.y+.73*local.z);
+    }
+    v.vertex=mul(unity_WorldToObject,float4(o.w,1));
+ }
+ o.pos=UnityObjectToClipPos(v.vertex);
+ o.t=float4(UnityObjectToWorldDir(v.tangent.xyz),v.tangent.w*unity_WorldTransformParams.w);return o;
+ }
+ // Local to the avatar material. Sample in UV space so the dirt sticks to the cloth when it moves.
+ half4 finishSuit(float3 lit,V i,float3 n,float3 v) {
+    if(_Fabric>.5 && _Costume.z>.003){
+        float3 h=mul((float3x3)_HeadFrame,i.w-_BrowXYZ.xyz);
+        if(length(h.xz)<.39)clip(.347-h.y);
+    }
+    if(_Fabric>.5 && dot(_Stain.xyz,float3(1,1,1))>.001){
+        float3 head=mul((float3x3)_HeadFrame,i.w-_BrowXYZ.xyz);
+        float frost=saturate(_Stain.y);
+        float charred=max(_Stain.x,_Stain.z*(1-smoothstep(.27,.49,length(head-float3(0,.13,-.14)))));
+        float grain=frac(sin(dot(floor(i.uv*1100),float2(32.31,71.4)))*1579.8);
+        float detail=.5+.5*sin(i.uv.x*143+sin(i.uv.y*269)*2)*cos(i.uv.y*225);
+        float edge=pow(1-saturate(dot(n,v)),3);
+        float value=dot(lit,float3(.3,.56,.14));
+        float3 coal=float3(.97,.96,1.02)*(.021+.19*value+.021*grain+.028*detail+.024*saturate(n.y));
+        float face=(1-smoothstep(.12,.245,length(head.xy-float2(0,.254))))*(1-smoothstep(-.13,-.035,head.z));
+        float eyes=(1-smoothstep(.68,1.2,length(float2((abs(head.x)-.05)/.05,(head.y-.276)/.031))))*face;
+        // Preserve eye contrast and a little warmth under the soot.
+        coal+=lit*(.065+.22*face+.52*eyes)+float3(.17,.083,.044)*edge;
+        coal+=float3(.18,.24,.31)*edge;
+        lit=lerp(lit,coal,saturate(charred*(.86+.18*grain+.14*detail)));
+        float top=smoothstep(-.25,.12,n.y+.32*detail+.17*grain-.38);
+        float shoulders=smoothstep(-.43,-.12,head.y);
+        float crown=smoothstep(.24,.39,head.y);
+        float snowMask=shoulders*max(top,saturate(crown*.81+.1*grain));
+        float3 white=float3(.72,.86,1)*(.76+.20*grain+.15*detail+.18*n.y);
+        lit=lerp(lit,white,snowMask*frost);
+    }
+    if(_PlazaRime>0 && _Fabric<.5){
+        float glaze=saturate(.39+.56*n.y+.34*pow(1.-saturate(dot(n,v)),2));
+        lit=lerp(lit,lit*.48+float3(.44,.73,.96),glaze*_PlazaRime);
+    }
+    if(_Fabric>.5 && _DeepPit>.5){
+        clip(i.w.y+.71);
+        lit*=.09+.91*smoothstep(-.58,.19,i.w.y);
+    }
+    // Advect the lower edge in the undeformed garment frame. Adjacent
+    // streams merge on the bib and separate into droplets below the belt.
+    if(_Fabric>.5 && _CreamAge>0 && i.rest.z<-.10 && i.rest.y<1.96 && abs(i.rest.x)<.43){
+        float y=1.84-i.rest.y, x=i.rest.x, time=_CreamAge;
+        float deform=.010*cos(43*x+7*y)+.012*sin(36*x-19*y);
+        float rim=length(float2(x,.63*(y-.21)))-.24-deform;
+        rim=max(rim,y-2.54*time);
+        [unroll] for(int k=0;k<5;k++){
+            float seed=frac(k*.79+.36);
+            float start=.06+.104*seed;
+            float reach=(.53+.77*seed)*smoothstep(start,.76-seed*.10,time);
+            float u=x-.103*(k-2)-.017*sin(8*y+k*1.8)-.007*sin(21*y+3*k);
+            float r=.013+seed*.026+.048*(1-smoothstep(.28,.69,y))+.006*cos(31*y+k);
+            float neck=max(abs(u)-r,y-reach);
+            float bead=length(float2(u,(y-reach)*.8))-r*1.52;
+            rim=min(rim,min(neck,bead));
+            // Small flecks adhere to either side of the initial impact.
+            float2 dotPos=float2((k%2==0?1.:-1.)*(.27+.069*seed),.38+.46*frac(.65*k+.14)+.114*time*time);
+            rim=min(rim,length((float2(x,y)-dotPos)*float2(1,.74))-(.013+.021*seed));
+        }
+        float wet=smoothstep(.002,.09,time)*(1-smoothstep(.692,.899,time))*smoothstep(.11,.23,-i.rest.z)*smoothstep(-.06,.13,y);
+        lit*=1-.39*wet*(1-smoothstep(.0,.023,rim));
+        float3 cream=float3(1.,.974,.849)*(.76+.16*saturate(n.y+.41)+.09*saturate(-n.z));
+        cream-=float3(.21,.25,.28)*smoothstep(-.013,.001,rim);
+        cream+=.20*exp(-abs(rim+.012)*285.)+.099*pow(saturate(dot(n,normalize(float3(-.38,.62,-.85)))),15.);
+        lit=lerp(lit,cream,wet*(1-smoothstep(-.004,.001,rim)));
+    }
+    return half4(lit,1);
+ }
+ half4 frag(V i):SV_Target {
+ if(_Fabric>.5&&_BellPlane.y>.1)clip(-dot(_BellPlane,float4(i.w,1)));
+ if(_Fabric>.5&&_Costume.z>.001){
+    float3 h=mul((float3x3)_HeadFrame,i.w-_BrowXYZ.xyz);
+    float cut=.323-.078*smoothstep(.084,.166,abs(h.x))-.080*smoothstep(.176,.21,h.x);
+    if(abs(h.x)<.35)clip(cut-h.y);
+ }
+ float3 n=normalize(i.n);
+ if(_Fabric>.5 && i.uv.x<1.5){
+ float2 b=tex2D(_Weave,i.uv).rg*2-1;
+ n=normalize(n+.33*(i.t.xyz*b.r+cross(n,i.t.xyz)*i.t.w*b.g));
+ }
+ float3 v=normalize(_WorldSpaceCameraPos-i.w);
+ float3 key=normalize(float3(-.64,.96,-.86)),fill=normalize(float3(.83,.38,-.35));
+ float3 base=tex2D(_MainTex,i.uv).rgb*_Tint.rgb;
+ if(i.sock.x>.001){
+    float band=smoothstep(.39,.57,frac(i.sock.y*16.));
+    float thread=.918+.082*sin(i.sock.y*760.);
+    float3 yarn=lerp(float3(.78,.029,.043),float3(.98,.861,.74),band)*thread;
+    base=lerp(base,yarn,saturate(i.sock.x*1.34));
+ }
+ if(_Fabric>.5 && i.uv.x>=8.0){
+    if(i.uv.x>9.)return finishSuit(float3(.69,.35,.083)*(.63+.52*n.y)+.63*pow(saturate(dot(n,normalize(key+v))),16),i,n,v);
+    float2 uv=frac(i.uv);
+    float grain=frac(sin(dot(floor(uv*550),float2(41.72,83.54)))*1738.9);
+    base=float3(.245,.112,.068)*(.91+.14*grain+.06*sin(uv.y*18));
+    float top=saturate(dot(n,normalize(key+v)));
+    float edge=pow(1-saturate(dot(n,v)),2.3);
+    return finishSuit(base*(.60+.67*saturate(dot(n,key))+.28*saturate(dot(n,fill)))+
+      float3(1,.79,.58)*(.125*pow(top,21)+.07*pow(top,57))+edge*float3(.14,.095,.086),i,n,v);
+ }
+ if(_Fabric>.5 && i.uv.x>1.5){
+   float id=floor(i.uv.x);
+   float3 color=id<3 ? float3(.924,.637,.534)*(.78+.67*i.uv.y) :
+                id<4 ? float3(.31,.11,.085) :
+                id<5 ? float3(.215,.036,.075) :
+                id<6 ? float3(1,.922,.83) :
+                id<7 ? float3(.8,.29,.35) : float3(.68,.26,.23);
+   return finishSuit(color*(.87+.19*abs(dot(n,key))),i,n,v);
+ }
+ float nv=saturate(dot(n,v)); float rim=pow(1.-nv,3);
+ float3 sky=float3(.14,.64,1.2)*_Weather.x+float3(.7,.28,1.1)*_Weather.y+float3(1,.36,.09)*_Weather.z+float3(.26,1,.59)*_Weather.w;
+ float3 col=base*(float3(.44,.46,.56)+float3(.67,.61,.54)*saturate(dot(n,key)*.85+.15)+float3(.21,.17,.14)*saturate(dot(n,fill)));
+ float sp=pow(saturate(dot(n,normalize(key+v))),35);
+ col+=.07*sp+rim*(.25+.31*saturate(n.y))*(lerp(float3(.55,.84,1),float3(1,.65,.24),saturate(n.x*4))+.33*sky);
+ col+=sky*(.036+.087*saturate(-n.y))*base;
+ if(_Metal>.01) {
+ float3 r=reflect(-v,n);
+ float f=.62+.29*sin(r.y*6)+.09*sin(r.y*17)+.37*smoothstep(-.04,.02,r.y)+.32*pow(abs(r.x),4);
+ float glare=pow(saturate(dot(r,key)),48)+.9*pow(saturate(dot(r,fill)),62);
+ col=lerp(col,base*f+base*.24*sky+glare*1.2+rim*float3(.6,.55,.46),_Metal);
+ }
+ col=min(col,.805+.192*(1-exp(-max(0,col-.805)*5.2)));return finishSuit(col,i,n,v);
+ }
+ ENDCG
+ }
+ }
+}
