@@ -1,10 +1,14 @@
-# 极光失控 · Aurora Riot
+# 圣诞老人手忙脚乱｜圣诞直播互动游戏
+
+**Santa Scramble · Interactive Christmas Game for Streamers**
 
 雪浪版 v0.1.42 ｜ Apple Silicon Mac ｜ Unity 6000.7.0f1
 
-圣诞广场互动游戏，提供 23 种弹幕动作、6 种大礼物、点赞回礼和可选摄像头动捕。网页在本机模拟观众互动，默认关闭摄像头。
+主播扮演圣诞老人，观众的弹幕、点赞和礼物让他在圣诞广场上手忙脚乱。游戏提供 23 种弹幕动作、6 种大礼物、点赞回礼和可选摄像头动捕。网页在本机模拟观众互动，默认关闭摄像头。
 
 ## Mac 上怎么运行
+
+本版沿用原来的应用文件名 `Aurora Riot.app` 和启动脚本，运行时请保留该文件名。
 
 **已经有打包好的雪浪版**　打开「极光雪浪版」文件夹，双击 **启动游戏和操控台.command**。等网页显示「已连接 v0.1.42」，点击「下雪」就能试。游戏默认竖屏、置顶，按 T 可取消置顶。若只关了网页，双击 **打开操控台.command**。
 
@@ -22,8 +26,8 @@
 首次下载可在终端执行下列命令。也可从 GitHub 页面选择 Code → Download ZIP 后解压，后续命令都在包含 Assets 的项目根目录运行。
 
 ~~~zsh
-git clone https://github.com/2063657/aurora-riot.git
-cd aurora-riot
+git clone https://github.com/2063657/santa-claus-live-interactive-game.git
+cd santa-claus-live-interactive-game
 ~~~
 
 ### 2. 打开或构建游戏
