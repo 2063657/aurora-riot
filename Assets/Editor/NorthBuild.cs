@@ -47,8 +47,8 @@ public static class NorthBuild {
         for(int i=0; i<sm.sharedMesh.blendShapeCount; i++) Debug.Log("NORTH "+sm.sharedMesh.GetBlendShapeName(i));
         if(sm.bones.Length!=50 || sm.sharedMesh.blendShapeCount!=41) throw new System.Exception("Rig import incomplete");
         PlayerSettings.companyName="NorthlightPlay";
-        PlayerSettings.productName="Aurora Riot";
-        PlayerSettings.bundleVersion="0.1.42";
+        PlayerSettings.productName="圣诞老人手忙脚乱";
+        PlayerSettings.bundleVersion="0.1.43";
         var art=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Emblem.png");
         if(art!=null)PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{art},IconKind.Application);
         PlayerSettings.defaultScreenWidth=900;
@@ -58,13 +58,13 @@ public static class NorthBuild {
         PlayerSettings.runInBackground=true;
         PlayerSettings.resizableWindow=true;
         PlayerSettings.macRetinaSupport=true;
-        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,"games.northlight.aurorariot.riot");
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,"games.northlight.santascramble");
         PlayerSettings.SetArchitecture(UnityEditor.Build.NamedBuildTarget.Standalone,1);
         PlayerSettings.SplashScreen.show=false;
         QualitySettings.vSyncCount=0;
         if(!File.Exists(SceneName)){
             var s=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            new GameObject("Aurora Riot").AddComponent<Northlight.Stage>();
+            new GameObject("圣诞老人手忙脚乱").AddComponent<Northlight.Stage>();
             EditorSceneManager.SaveScene(s,SceneName);
         }
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(SceneName,true)};
@@ -73,7 +73,7 @@ public static class NorthBuild {
     [MenuItem("Northlight/Build Mac")]
     public static void Mac() {
         Prepare();
-        string dest=System.Environment.GetEnvironmentVariable("NORTH_BUILD")??"Build/Aurora Riot.app";
+        string dest=System.Environment.GetEnvironmentVariable("NORTH_BUILD")??"Build/圣诞老人手忙脚乱.app";
         Directory.CreateDirectory(Path.GetDirectoryName(dest));
         BuildReport report=BuildPipeline.BuildPlayer(new[]{SceneName},dest,BuildTarget.StandaloneOSX,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception(report.summary.result.ToString());

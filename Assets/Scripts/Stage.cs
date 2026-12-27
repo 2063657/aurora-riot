@@ -7,7 +7,7 @@ using static Northlight.Art;
 
 namespace Northlight {
 public sealed class Stage:MonoBehaviour {
-    public const string Version="v0.1.42";
+    public const string Version="v0.1.43";
     bool portrait,expressions,sideView,reachTest,handStudio,handDemo;float handStart;float portraitStart;
     MotionCamera motion;
     bool cameraProof;
@@ -216,7 +216,7 @@ public sealed class Stage:MonoBehaviour {
         cameraProof=proof!=null && System.Array.IndexOf(args,"-cameraCheck")>=0;
         if(proof==null&&System.Array.IndexOf(args,"-riotDemo")<0&&System.Array.IndexOf(args,"-faceAction")<0)demo=false;
         reachTest=reachTest&&proof!=null;
-        bridge=new Bridge(!cameraProof&&(reachTest||handStudio&&proof!=null)?15115:(proof!=null?15145:15195));
+        bridge=new Bridge(!cameraProof&&(reachTest||handStudio&&proof!=null)?15115:(proof!=null?15145:15197));
         motion=new MotionCamera(bridge,cameraProof);
         if(proof==null){
             PortraitWindow();

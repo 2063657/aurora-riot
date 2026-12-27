@@ -1,8 +1,8 @@
-"""Aurora Riot local tracker. Only numeric pose and expression data leave this process."""
+"""Santa Scramble local tracker. Only numeric pose and expression data leave this process."""
 import argparse, json, math, os, socket, sys, tempfile, time, threading
 from pathlib import Path
 BASE=Path(__file__).resolve().parent
-os.environ.setdefault("MPLCONFIGDIR",str(Path(tempfile.gettempdir())/"aurora-mpl"))
+os.environ.setdefault("MPLCONFIGDIR",str(Path(tempfile.gettempdir())/"santa-scramble-mpl"))
 os.environ["MPLBACKEND"]="Agg"
 if sys.platform=="darwin" and sys.version_info[:2]==(3,13):
     sys.path.insert(0,str(BASE/".runtime"))
@@ -185,7 +185,7 @@ def main():
     latest={};hand_time=-1.;sample_ts=-1.;hand_count=0
     hits=[0,0]
     sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
-    target=('127.0.0.1',15195)
+    target=('127.0.0.1',15197)
     if not args.check:sock.bind(('127.0.0.1',0))
     sock.setblocking(False)
     try:

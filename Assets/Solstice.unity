@@ -130,7 +130,7 @@ GameObject:
   - component: {fileID: 360488555}
   - component: {fileID: 360488554}
   m_Layer: 0
-  m_Name: Aurora Riot
+  m_Name: 圣诞老人手忙脚乱
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

@@ -6,10 +6,10 @@ from urllib.request import urlopen
 from urllib.parse import urlparse, parse_qs
 
 HOST='127.0.0.1'
-URL='http://127.0.0.1:15167'
+URL='http://127.0.0.1:15170'
 PANEL=Path(__file__).with_name('director.html')
-PORT=15196
-APP=PANEL.resolve().parent.parent/'Aurora Riot.app'
+PORT=15198
+APP=PANEL.resolve().parent.parent/'圣诞老人手忙脚乱.app'
 with (APP/'Contents/Info.plist').open('rb') as info:
     VERSION='v'+plistlib.load(info)['CFBundleShortVersionString']
 EDITION=('winter/'+VERSION).encode()
@@ -96,10 +96,10 @@ def connected():
 def select_panel():
     # Keep the usual address unless another edition already owns it.
     global URL
-    for number in (15167,15168,15169):
+    for number in (15170,15171,15172):
         URL=f'http://{HOST}:{number}'
         if connected():return True
-    URL=f'http://{HOST}:15167'
+    URL=f'http://{HOST}:15170'
     return False
 
 def ensure(start_game):
@@ -122,14 +122,14 @@ if __name__=='__main__':
         ensure(args.game)
         sys.exit()
     if select_panel():sys.exit()
-    for number in (15167,15168,15169):
+    for number in (15170,15171,15172):
         URL=f'http://{HOST}:{number}'
         try:
             http=HTTPServer((HOST,number),Director)
             break
         except OSError:
             if connected():sys.exit()
-            if number==15169:raise
+            if number==15172:raise
     with http:
         # Browser and game own independent leases. A tab can always restart the
         # player, and the port is released when both have been closed for a while.

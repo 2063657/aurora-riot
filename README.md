@@ -2,15 +2,13 @@
 
 **Santa Scramble · Interactive Christmas Game for Streamers**
 
-雪浪版 v0.1.42 ｜ Apple Silicon Mac ｜ Unity 6000.7.0f1
+v0.1.43 ｜ Apple Silicon Mac ｜ Unity 6000.7.0f1
 
 主播扮演圣诞老人，观众的弹幕、点赞和礼物让他在圣诞广场上手忙脚乱。游戏提供 23 种弹幕动作、6 种大礼物、点赞回礼和可选摄像头动捕。网页在本机模拟观众互动，默认关闭摄像头。
 
 ## Mac 上怎么运行
 
-本版沿用原来的应用文件名 `Aurora Riot.app` 和启动脚本，运行时请保留该文件名。
-
-**已经有打包好的雪浪版**　打开「极光雪浪版」文件夹，双击 **启动游戏和操控台.command**。等网页显示「已连接 v0.1.42」，点击「下雪」就能试。游戏默认竖屏、置顶，按 T 可取消置顶。若只关了网页，双击 **打开操控台.command**。
+**已经有打包好的 Mac 版**　打开「圣诞老人手忙脚乱」文件夹，双击 **启动游戏和操控台.command**。等网页显示「已连接 v0.1.43」，点击「下雪」就能试。游戏默认竖屏、置顶，按 T 可取消置顶。若只关了网页，双击 **打开操控台.command**。
 
 **刚从 GitHub 下载**　仓库提供源码和资源，第一次需要用 Unity 生成 Mac 应用。只想在编辑器里试动作，完成下面第 2 步后就能按 Play。
 
@@ -34,14 +32,14 @@ cd santa-claus-live-interactive-game
 
 1. 在 Unity Hub 的 Projects 中添加本地工程，选中含 Assets、Packages、ProjectSettings 的根目录。等待首次导入完成。
 2. 在 Unity 打开 `Assets/Solstice.unity`，按 Play 可试动作，按 5、6、7 分别试爆竹、下雪、跳跃。再按 Play 退出播放。完整网页联动、置顶和动捕请用独立应用。
-3. 在编辑器顶部菜单选择 **Northlight → Build Mac**。构建成功后会生成 `Build/Aurora Riot.app`。菜单会自动执行本机临时签名。
+3. 在编辑器顶部菜单选择 **Northlight → Build Mac**。构建成功后会生成 `Build/圣诞老人手忙脚乱.app`。菜单会自动执行本机临时签名。
 
 ### 3. 配齐操控台并启动
 
 在项目根目录运行以下命令，把操控台和启动脚本放在应用旁边。重新拉取代码并构建后也要同步这些文件。
 
 ~~~zsh
-test -d "Build/Aurora Riot.app" && (
+test -d "Build/圣诞老人手忙脚乱.app" && (
   set -e
   ditto Control Build/Control
   cp 启动游戏和操控台.command 打开操控台.command Build/
@@ -54,7 +52,7 @@ test -d "Build/Aurora Riot.app" && (
 
 ~~~text
 Build/
-├── Aurora Riot.app
+├── 圣诞老人手忙脚乱.app
 ├── Control/
 │   ├── console_face.py
 │   ├── director.html
@@ -93,7 +91,7 @@ PY=/opt/homebrew/opt/python@3.13/bin/python3.13
 
 ## 常见问题
 
-- **网页打不开**　运行 Build 里的「打开操控台.command」。脚本会寻找同版本服务，依次尝试 127.0.0.1 的 15167、15168、15169 端口。请用脚本实际打开的地址，避免进入旧版。关闭网页和游戏约 30 分钟后本机服务会退出。
+- **网页打不开**　运行 Build 里的「打开操控台.command」。脚本会寻找同版本服务，依次尝试 127.0.0.1 的 15170、15171、15172 端口。请用脚本实际打开的地址，避免进入旧版。关闭网页和游戏约 30 分钟后本机服务会退出。
 - **显示游戏未运行**　点网页右上角「启动游戏」。若已连接，点「显示游戏」。检查应用、Control 与两个启动脚本是否在同一级目录。
 - **找不到 Python 或启动脚本不能执行**　先核对第 1 步的 Python 路径，再按第 3 步设置脚本执行权限。
 - **动捕不能启动**　先跑离线自检，核对 Build/Control/.runtime、三个模型文件和系统相机权限。动捕不会影响键盘和网页试玩。
