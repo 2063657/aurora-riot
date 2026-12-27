@@ -1,25 +1,101 @@
 # 极光失控 · Aurora Riot
 
-雪浪版 v0.1.42 的 Unity 源码快照。圣诞广场互动游戏，含 23 项弹幕、6 种大礼物、点赞回礼和可选的本机动捕。操控台用于本地模拟，未连接直播平台。
+雪浪版 v0.1.42 ｜ Apple Silicon Mac ｜ Unity 6000.7.0f1
 
-## 在 Windows 上继续开发
+圣诞广场互动游戏，提供 23 种弹幕动作、6 种大礼物、点赞回礼和可选摄像头动捕。网页在本机模拟观众互动，默认关闭摄像头。
 
-用 Git 克隆项目，在 Unity Hub 里添加仓库根目录。使用 Unity 6000.7.0f1 打开，等待资源导入，进入 Assets/Solstice.unity 场景。角色、贴图、音效和三个动捕模型均已随代码保存，无须 Git LFS。
+## Mac 上怎么运行
 
-当前版本已在 Apple Silicon Mac 上验证。Windows 构建和测试尚未进行。后续需要添加 Windows x64 构建配置，适配窗口置顶、摄像头控制、Python 运行环境和启动脚本。现有 Northlight 菜单里的 Build Mac 专用于 macOS。
+**已经有打包好的雪浪版**　打开「极光雪浪版」文件夹，双击 **启动游戏和操控台.command**。等网页显示「已连接 v0.1.42」，点击「下雪」就能试。游戏默认竖屏、置顶，按 T 可取消置顶。若只关了网页，双击 **打开操控台.command**。
 
-## 工程结构
+**刚从 GitHub 下载**　仓库提供源码和资源，第一次需要用 Unity 生成 Mac 应用。只想在编辑器里试动作，完成下面第 2 步后就能按 Play。
 
-- Assets/Scripts 包含 C# 游戏逻辑，入口是 Stage.cs。
-- Assets/Resources 包含模型、纹理、着色器和音频。
-- Assets/Editor/NorthBuild.cs 负责资源导入和 Mac 构建。
-- Control 包含 HTML 与 JavaScript 操控台、Python 本机服务及 MediaPipe 动捕程序。
-- Pin.m 和 Assets/Editor/NorthCamera.m.txt 为 macOS 原生插件源码。
+### 1. 准备环境和工程
 
-## Mac 复现
+- 使用 Apple Silicon Mac。通过 Unity Hub 安装并激活 Unity 6000.7.0f1，确认编辑器有 Mac 构建支持。
+- 操控台使用 Homebrew 的 Python 3.13。先在终端检查下面的路径。若没有这个版本且已安装 Homebrew，运行 `brew install python@3.13`。普通试玩无需安装动捕依赖。
 
-使用 Northlight 菜单中的 Build Mac，在 Build 文件夹生成 Aurora Riot.app。把 Control 文件夹及根目录的两个 .command 启动脚本复制到该应用旁。脚本默认使用 Apple Silicon Homebrew 的 Python 3.13。双击“启动游戏和操控台.command”。游戏默认关闭摄像头。
+~~~zsh
+/opt/homebrew/opt/python@3.13/bin/python3.13 --version
+~~~
 
-可选动捕还需在 Control/.runtime 准备平台对应的 Python 依赖。原 Mac 环境使用 mediapipe 1.5.0、numpy 2.5.5 和 opencv-python 5.1.0.95。本仓库不包含本机 Python 环境、Unity 缓存、录屏和成品应用。
+首次下载可在终端执行下列命令。也可从 GitHub 页面选择 Code → Download ZIP 后解压，后续命令都在包含 Assets 的项目根目录运行。
 
-第三方模型和运行库适用各自的授权条款。
+~~~zsh
+git clone https://github.com/2063657/aurora-riot.git
+cd aurora-riot
+~~~
+
+### 2. 打开或构建游戏
+
+1. 在 Unity Hub 的 Projects 中添加本地工程，选中含 Assets、Packages、ProjectSettings 的根目录。等待首次导入完成。
+2. 在 Unity 打开 `Assets/Solstice.unity`，按 Play 可试动作，按 5、6、7 分别试爆竹、下雪、跳跃。再按 Play 退出播放。完整网页联动、置顶和动捕请用独立应用。
+3. 在编辑器顶部菜单选择 **Northlight → Build Mac**。构建成功后会生成 `Build/Aurora Riot.app`。菜单会自动执行本机临时签名。
+
+### 3. 配齐操控台并启动
+
+在项目根目录运行以下命令，把操控台和启动脚本放在应用旁边。重新拉取代码并构建后也要同步这些文件。
+
+~~~zsh
+test -d "Build/Aurora Riot.app" && (
+  set -e
+  ditto Control Build/Control
+  cp 启动游戏和操控台.command 打开操控台.command Build/
+  chmod +x Build/*.command
+  ./Build/启动游戏和操控台.command
+)
+~~~
+
+以后直接双击 Build 里的 **启动游戏和操控台.command** 即可。移动成品时请整体保留下面的目录结构。
+
+~~~text
+Build/
+├── Aurora Riot.app
+├── Control/
+│   ├── console_face.py
+│   ├── director.html
+│   ├── tracking_face.py 和辅助脚本
+│   └── 三个 .task 模型文件
+├── 启动游戏和操控台.command
+└── 打开操控台.command
+~~~
+
+## 快速试玩
+
+- 在操控台填写昵称，点「点赞 +1」看计数。个人集满 5 赞开礼盒，全场集满 50 赞触发礼物雨。起始进度为零时，先点「全场助力 +45」，再点「点赞 +5」即可看到双重庆典。
+- 试试「撞屏」「地震」「打滑」「敲钟」「狂风」「雪崩」。点击「立即救援」可以打断当前动作。
+- **清场会重置本局榜单、队列和赞数。** 只想恢复动作时请用救援。
+
+| 游戏窗口按键 | 功能 |
+|---|---|
+| 1、2、3 | 重力反转、暴雪龙卷、连弹摔坐 |
+| 9、0、B | 烟花冲天、冰封炸裂、陨石重击 |
+| 4、5、6、7、8 | 救援、爆竹、下雪、跳跃、个人点赞 +5 |
+| T、M、C | 窗口置顶、静音、摄像头开关 |
+| Tab、L、H | 横竖屏、中英文、隐藏提示 |
+| R、Esc | 清场、退出游戏 |
+
+## 可选的摄像头动捕
+
+仓库已带姿态、面部和手部模型，Python 二进制环境需在本机准备。仅首次配置时，在项目根目录执行。以下版本来自原 Mac 开发环境。
+
+~~~zsh
+PY=/opt/homebrew/opt/python@3.13/bin/python3.13
+"$PY" -m pip install --target Build/Control/.runtime mediapipe==1.5.0 numpy==2.5.5 opencv-python==5.1.0.95
+"$PY" -B -S Build/Control/tracking_face.py --check
+~~~
+
+离线自检使用空白帧。通过后，若要启用动捕，点击游戏窗口按 C，并按 macOS 提示授予相机访问权限。再次按 C 关闭。
+
+## 常见问题
+
+- **网页打不开**　运行 Build 里的「打开操控台.command」。脚本会寻找同版本服务，依次尝试 127.0.0.1 的 15167、15168、15169 端口。请用脚本实际打开的地址，避免进入旧版。关闭网页和游戏约 30 分钟后本机服务会退出。
+- **显示游戏未运行**　点网页右上角「启动游戏」。若已连接，点「显示游戏」。检查应用、Control 与两个启动脚本是否在同一级目录。
+- **找不到 Python 或启动脚本不能执行**　先核对第 1 步的 Python 路径，再按第 3 步设置脚本执行权限。
+- **动捕不能启动**　先跑离线自检，核对 Build/Control/.runtime、三个模型文件和系统相机权限。动捕不会影响键盘和网页试玩。
+
+## 源码位置和平台范围
+
+游戏逻辑位于 `Assets/Scripts`，入口是 Stage.cs。模型、纹理、音频和着色器位于 `Assets/Resources`。构建入口是 `Assets/Editor/NorthBuild.cs`。Mac 原生插件源码在 `Pin.m` 和 `Assets/Editor/NorthCamera.m.txt`。
+
+当前发布的是 Mac 版工程。Windows 构建、置顶、动捕和启动脚本尚待适配与实机验证。第三方模型和运行库适用各自的授权条款。
