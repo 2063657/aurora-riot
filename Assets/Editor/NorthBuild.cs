@@ -8,6 +8,16 @@ using UnityEngine.SceneManagement;
 class NorthArt : AssetPostprocessor {
     public override uint GetVersion() => 4;
     void OnPreprocessModel() {
+        if(assetPath.StartsWith("Assets/Resources/Solstice/")){
+            var part=(ModelImporter)assetImporter;
+            part.materialImportMode=ModelImporterMaterialImportMode.None;
+            part.animationType=assetPath.EndsWith("/Hand.fbx")?ModelImporterAnimationType.Generic:ModelImporterAnimationType.None;
+            part.importAnimation=false;
+            part.optimizeGameObjects=false;
+            part.importNormals=ModelImporterNormals.Import;
+            part.importTangents=ModelImporterTangents.CalculateMikk;
+            return;
+        }
         if(assetPath.EndsWith("/PolarCub.fbx")||assetPath.EndsWith("/Emperor.fbx")){
             var creature=(ModelImporter)assetImporter;
             creature.animationType=ModelImporterAnimationType.Generic;
@@ -42,6 +52,12 @@ class NorthArt : AssetPostprocessor {
         t.mipmapEnabled=!(assetPath.Contains("Faces")||assetPath.Contains("Village")||assetPath.Contains("Spells"));
         t.sRGBTexture=!assetPath.Contains("Weave");
         t.textureCompression=assetPath.Contains("Velvet")||assetPath.Contains("Weave")?TextureImporterCompression.CompressedHQ:TextureImporterCompression.Uncompressed;
+        if(assetPath.StartsWith("Assets/Resources/Solstice/")){
+            t.sRGBTexture=!assetPath.EndsWith("_surface.png");
+            t.textureCompression=TextureImporterCompression.CompressedHQ;
+            t.alphaIsTransparency=false;
+            t.anisoLevel=4;
+        }
     }
 }
 

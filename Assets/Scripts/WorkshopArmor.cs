@@ -24,7 +24,7 @@ sealed partial class Nicholas {
         float salute=B(3.22f,3.68f,4.43f,4.71f);
         float coil=B(3.64f,3.81f,3.83f,ArmorBeat.Lift);
         float crouch=.055f*clamp+.13f*A(3.04f,3.47f)+.178f*coil;
-        float rise=E(ArmorBeat.Lift,4.52f);
+        float rise=E(ArmorBeat.Lift,4.39f);
         float glance=B(ArmorBeat.Failure,4.71f,4.83f,5.02f);
         float brace=B(4.65f,4.83f,4.89f,5.11f);
         float surge=B(ArmorBeat.Boost,4.99f,5.1f,5.32f);
@@ -40,24 +40,26 @@ sealed partial class Nicholas {
         float escape=B(6.61f,6.76f,7.14f,7.38f);
         float panic=B(4.61f,4.85f,5.3f,5.47f)+escape;
         float flail=escape*Sin(t*24)+B(4.91f,5.08f,5.23f,5.37f)*Sin((t-4.91f)*17);
+        float duck=A(8.865f,9.13f);
+        float shove=A(8.28f,8.69f);
         float rock=B(ArmorBeat.Seat,7.45f,8.73f,9.05f)*Sin(11*(t-ArmorBeat.Seat))*Exp(-Max(0,t-ArmorBeat.Seat)*2);
         float step=E(.045f,.68f);
         float stride=step*(1-E(8.55f,9.05f));
         float air=rise*(1-E(ArmorBeat.Pop,ArmorBeat.Seat));
         // The right pod dies. He catches the list briefly, then the left
         // motor surges. Carry angular velocity right up to the snow contact.
-        float turn=InverseLerp(ArmorBeat.Boost,ArmorBeat.Dive,t);
-        float tip=15*E(ArmorBeat.Failure,4.73f)-6*E(4.73f,ArmorBeat.Boost);
-        float roll=-tip-171*turn*turn*(2.5f-1.5f*turn)+180*E(6.64f,7.29f);
+        float turn=InverseLerp(4.75f,ArmorBeat.Dive,t);
+        float tip=21*E(ArmorBeat.Failure,4.7f)-7*E(4.70f,ArmorBeat.Boost);
+        float roll=-tip-166*turn*turn*(2.55f-1.55f*turn)+180*E(6.64f,7.29f);
         float wobble=pedal*8+11*A(ArmorBeat.Dive,5.68f);
         float lift=1.165f*rise-.149f*E(ArmorBeat.Failure,4.86f)+.278f*E(4.86f,5.11f)-.907f*drop*drop;
         lift=lift*(1-E(ArmorBeat.Pop,ArmorBeat.Seat))+1.12f*flop;
         float lateral=-.325f*stride+.32f*air+.26f*E(4.88f,ArmorBeat.Dive)*(1-E(6.62f,7.27f))+.155f*E(7.07f,7.45f)*stride;
         p+=V(lateral-.012f*wobble+.063f*rock-.083f*brace-.145f*A(6.64f,7.29f),
-             lift-crouch-.115f*A(ArmorBeat.Dive,5.71f)+.052f*kick*Abs(pedal)-.49f*seated+.14f*bounce-.063f*knock,
+             lift-crouch-.115f*A(ArmorBeat.Dive,5.71f)+.052f*kick*Abs(pedal)-.49f*seated+.14f*bounce-.063f*knock-.088f*duck,
              .14f*stride-.47f*E(4.38f,5.4f)*stride-.11f*flop);
-        q=Quaternion.Euler(-7*surge+8*tuck,8*salute-9*glance+16*surge-8*escape,roll+wobble+9*rock);
-        spine=V(-5*focus+6*fit-11*salute-10*coil+8*panic+14*seated-25*bounce-18*knock,6*rock,8*brace-5*surge+4*flail+4*pedal);
+        q=Quaternion.Euler(-7*surge+8*tuck,-9*B(2.41f,2.87f,3.15f,3.53f)+12*salute-9*glance+16*surge-8*escape,roll+wobble+9*rock);
+        spine=V(-5*focus+6*fit-11*salute-10*coil+8*panic+14*seated-25*bounce-18*knock-15*duck,6*rock-17*shove,8*brace-10*duck-5*surge+4*flail+4*pedal);
         head=V(-12*focus-8*clamp+18*salute-17*glance-13*tuck-22*seated+28*B(7.53f,7.83f,7.96f,8.06f)-15*knock,
                34*Sin(t*6)*focus-39*glance+21*surge-27*B(8.37f,8.65f,8.84f,9.13f),
                6*rock-9*flail+8*brace+9*B(8.02f,8.11f,8.33f,8.52f));
@@ -65,6 +67,13 @@ sealed partial class Nicholas {
         float arm=.28f+.29f*fit+.57f*panic+.26f*stuck;
         l.palm=V(-wide+.1f*salute,arm+1.04f*salute+.36f*flail-.32f*seated+.27f*pedal,-.26f-.12f*salute-.14f*panic);
         r.palm=V(wide+.06f*salute,arm-.18f*salute-.39f*flail-.32f*seated-.27f*pedal,-.26f-.24f*salute-.13f*panic);
+        float inspect=B(2.48f,2.81f,3.28f,3.61f);
+        float punch=A(3.86f,4.18f);
+        l.palm=Vector3.Lerp(l.palm,V(-.53f,.712f,-.411f),inspect);
+        r.palm=Vector3.Lerp(r.palm,V(.53f,.673f,-.404f),inspect);
+        l.palm+=V(-.131f,-.172f,-.041f)*punch;
+        head.y+=19*inspect*Sin((t-2.7f)*7);
+        spine.z+=7*punch;
         // Reach for the failing thruster, throw the free arm out as a
         // counterweight, then shield the face as the ground comes round.
         l.palm=Vector3.Lerp(l.palm,V(-1.09f,.48f,-.19f),brace);
@@ -72,8 +81,14 @@ sealed partial class Nicholas {
         l.palm=Vector3.Lerp(l.palm,V(-.49f,1.06f,-.56f),tuck);
         r.palm=Vector3.Lerp(r.palm,V(.39f,1.02f,-.59f),tuck);
         float pry=B(8.02f,8.19f,8.46f,8.79f),toss=E(8.27f,8.51f);
-        l.palm=Vector3.Lerp(l.palm,V(-.35f+.35f*toss,.78f+.35f*toss,-.24f),pry);
-        r.palm=Vector3.Lerp(r.palm,V(.35f+.34f*toss,.78f+.26f*toss,-.24f),pry);
+        l.palm=Vector3.Lerp(l.palm,V(-.367f+.4f*toss,.792f+.42f*toss,-.33f),pry);
+        r.palm=Vector3.Lerp(r.palm,V(.367f+.41f*toss,.792f+.32f*toss,-.33f),pry);
+        // His hands are still up after the toss. A last burst of current
+        // at the first bounce makes him shield his face and check the boots.
+        l.palm=Vector3.Lerp(l.palm,V(-.44f,.97f,-.33f),duck);
+        r.palm=Vector3.Lerp(r.palm,V(.21f,1.04f,-.58f),duck);
+        head.x-=21*duck;
+        head.z+=8*duck;
         l.foot+=V(-.073f*pedal,crouch+.15f*air+.22f*pedal+.13f*A(.06f,.45f),.22f*air+.18f*pedal);
         r.foot+=V(.089f*pedal,crouch+.17f*panic+.13f*kick-.22f*pedal+.13f*A(.42f,.73f),-.21f*air+.15f*pedal);
         l.foot+=V(-.17f*brace,.19f*tuck,-.43f*tuck);
@@ -81,8 +96,8 @@ sealed partial class Nicholas {
         l.foot=Vector3.Lerp(l.foot,V(-.41f,-.14f+.11f*bounce,-.54f),seated);
         r.foot=Vector3.Lerp(r.foot,V(.44f,-.14f+.19f*bounce,-.51f),seated);
         l.toe.x=49*seated-24*air+27*pedal;r.toe.x=49*seated-13*air-31*pedal;
-        fluff=21*bounce-25*panic-24*knock;
-        Feel(focus+panic+B(7.54f,7.71f,7.96f,8.02f),clamp+stuck+knock+B(7.31f,7.35f,7.45f,7.53f),
+        fluff=21*bounce-25*panic-24*knock+18*duck;
+        Feel(focus+panic+B(7.54f,7.71f,7.96f,8.02f),clamp+stuck+knock+duck+B(7.31f,7.35f,7.45f,7.53f),
              salute+E(8.18f,8.47f),seated*(1-toss));
     }
 }
@@ -97,13 +112,15 @@ sealed partial class Plaza {
         public Quaternion fixedRot;
     }
     // Vertex alpha selects one of the finishes in SolsticeMetal.
-    static readonly Color mechEnamel=new Color(.115f,.156f,.202f,.74f), mechSteel=new Color(.488f,.536f,.578f),
+    static readonly Color mechEnamel=new Color(.287f,.076f,.063f,.74f), mechSteel=new Color(.384f,.408f,.44f),
         mechBrass=new Color(.748f,.529f,.302f,.88f), mechCoal=new Color(.037f,.047f,.061f,.55f),
         mechBerry=new Color(.473f,.059f,.048f,.74f), mechCell=new Color(.158f,.84f,.97f,.18f);
-    readonly Plate[] outerSuit=new Plate[10];
+    readonly Plate[] outerSuit=new Plate[12];
     readonly Transform[] rams=new Transform[8],bootMarks=new Transform[2];
     Transform mechSnow;
     Transform chinLink;
+    Vector3 tossOrigin;
+    Quaternion tossRotation;
     readonly Transform[] mechVanes=new Transform[2];
     readonly Renderer[] podLights=new Renderer[4];
     MaterialPropertyBlock podState;
@@ -134,144 +151,57 @@ sealed partial class Plaza {
             return P(side*(rx+depth)*Sin(angle),y+rise*across+height*(up-.5f)*(1-.18f*corner),-(rz+depth)*Cos(angle));
         });
     }
-    static Mould Reactor(){
-        var m=new Mould();
-        // The lower plates overlap the fur hem, leaving a narrow band of
-        // red between the plates and the hydraulic boots.
-        Carapace(m,mechCoal,-.385f,.462f,.415f,.454f,.186f);
-        Carapace(m,mechSteel,-.397f,.479f,.446f,.469f,.067f);
-        Carapace(m,mechBrass,-.443f,.475f,.475f,.475f,.026f);
-        m.Block(mechEnamel,0,-.38f,-.462f,.225f,.144f,.073f);
-        for(int j=-1;j<=1;j++)m.Block(mechCell,j*.054f,-.38f,-.506f,.019f,.071f,.013f,-16);
-        Carapace(m,mechCoal,-.176f,.456f,.436f,.476f,.323f);
-        Carapace(m,mechEnamel,.068f,.434f,.55f,.483f,.405f);
-        Carapace(m,mechBrass,-.236f,.465f,.465f,.478f,.065f);
-        for(int side=-1;side<=1;side+=2){
-            Lamina(m,mechCoal,side,.539f,.497f,10,59,.049f,.106f,.202f);
-            Lamina(m,mechBerry,side,.556f,.517f,11,56,.058f,.106f,.167f);
-            Lamina(m,mechBrass,side,.571f,.532f,14,50,.003f,.092f,.023f);
-            Lamina(m,mechSteel,side,.568f,.532f,19,34,.153f,.062f,.029f);
-            m.Disk(mechSteel,side*.399f,.153f,-.38f,.018f,.031f,2);
-            m.Disk(mechCoal,side*.399f,.153f,-.396f,.009f,.008f,2);
-            for(int n=0;n<5;n++){
-                float start=27+n*5.36f;
-                Lamina(m,mechCoal,side,.577f,.539f,start,2.66f,.077f+.01f*n,.027f,.063f);
-            }
-            for(int j=0;j<3;j++){
-                float level=-.067f-j*.062f;
-                Lamina(m,mechSteel,side,.477f,.499f,18,49,level,.052f,.046f);
-                Lamina(m,mechEnamel,side,.489f,.51f,19,47,level-.011f,.05f,.029f);
-            }
-            Lamina(m,mechEnamel,side,.482f,.494f,13,64,-.287f,.052f,.081f);
-        }
-        m.Disk(mechCoal,0,0,-.463f,.191f,.077f,2);
-        m.Disk(mechBrass,0,0,-.507f,.169f,.03f,2);
-        m.Disk(mechSteel,0,0,-.529f,.146f,.019f,2);
-        m.Disk(mechCell,0,0,-.546f,.119f,.023f,2);
-        m.Disk(mechEnamel,0,0,-.561f,.091f,.017f,2);
-        for(int j=0;j<6;j++){
-            float a=PI*j/3;
-            m.Block(mechCell,.046f*Cos(a),.046f*Sin(a),-.578f,.097f,.027f,.018f,60*j);
-            m.Disk(mechCoal,.156f*Cos(a),.156f*Sin(a),-.527f,.013f,.016f,2);
-            m.Disk(mechSteel,.156f*Cos(a),.156f*Sin(a),-.536f,.007f,.007f,2);
-        }
-        return m;
-    }
     static Mould Sabaton(int s){
         var m=new Mould();
-        m.Block(mechCoal,0,-.096f,-.094f,.349f,.133f,.493f);
-        m.Block(mechEnamel,0,-.033f,-.112f,.342f,.181f,.493f);
-        m.Block(mechSteel,0,-.041f,-.335f,.342f,.103f,.085f);
-        m.Block(mechBrass,0,-.085f,-.361f,.34f,.027f,.054f);
-        for(int i=-1;i<=1;i++)m.Block(mechCoal,i*.078f,-.13f,-.339f,.042f,.057f,.035f);
-        Carapace(m,mechSteel,.114f,.185f,.213f,.196f,.247f);
-        Carapace(m,mechBrass,.231f,.22f,.225f,.201f,.053f);
-        m.Block(mechBerry,0,.147f,-.18f,.223f,.202f,.081f);
-        m.Block(mechCell,0,.147f,-.225f,.127f,.028f,.02f);
+        // Tapered toe box with an undercut, a welt and exposed sole lugs.
+        void Shoe(Color c,float baseY,float height,float width,float depth,float z,float taper){
+            m.work.Patch(32,6,c,(u,v)=>{
+                float a=2*PI*u;
+                float RoundCorner(float d)=>Sign(d)*Pow(Abs(d),.63f);
+                float f=Clamp01((6*v-1)/4);
+                float r=v<=0||v>=1?0:v<=.17f||v>=.83f?.855f:1;
+                float x=RoundCorner(Sin(a)),toe=RoundCorner(Cos(a));
+                return P(x*r*width*(1-.12f*f),baseY+f*height*(1-.17f*toe),
+                         z-r*toe*depth*(1-taper*f)+taper*f*.16f);
+            });
+        }
+        Shoe(mechCoal,-.153f,.078f,.184f,.288f,-.096f,0);
+        for(int i=-2;i<=2;i++)m.Block(mechSteel,.062f*i,-.14f,-.351f+.009f*i*i,.047f,.047f,.064f);
+        Shoe(mechBrass,-.112f,.042f,.185f,.292f,-.096f,0);
+        Shoe(mechEnamel,-.088f,.175f,.187f,.289f,-.098f,.27f);
+        Shoe(mechSteel,-.081f,.105f,.171f,.123f,-.262f,.155f);
+        Shoe(mechBerry,-.066f,.097f,.17f,.116f,-.278f,.155f);
+        Carapace(m,mechCoal,.127f,.163f,.191f,.179f,.254f);
+        Carapace(m,mechSteel,.2f,.187f,.205f,.184f,.087f);
+        Lamina(m,mechEnamel,1,.188f,.198f,-78,156,.126f,0,.211f);
+        Lamina(m,mechBrass,1,.201f,.209f,-67,134,.193f,0,.019f);
+        Lamina(m,mechCoal,1,.198f,.211f,-38,76,.13f,0,.062f);
+        Lamina(m,mechCell,1,.207f,.225f,-25,50,.129f,0,.023f);
         m.Disk(mechSteel,.166f*s,.03f,.026f,.091f,.071f,0);
         m.Disk(mechCoal,.206f*s,.03f,.026f,.063f,.025f,0);
         m.Disk(mechBrass,.22f*s,.03f,.026f,.032f,.017f,0);
         return m;
     }
-    static Mould Gauntlet(int s){
-        var m=new Mould();
-        // Local x is the bind-pose forearm axis; the cuff and fingers rotate together.
-        m.Lathe(mechSteel,-.043f*s,0,0,.166f,.154f,.25f,0);
-        m.Disk(mechBrass,-.135f*s,0,0,.177f,.062f,0);
-        m.Block(mechEnamel,.109f*s,0,0,.235f,.269f,.266f);
-        for(int j=0;j<4;j++){
-            m.Block(mechBrass,.206f*s,.098f-j*.065f,-.031f,.111f,.058f,.203f);
-            m.Block(mechSteel,.19f*s,.098f-j*.065f,-.132f,.104f,.054f,.089f);
-        }
-        m.Block(mechBerry,.062f*s,.094f,-.127f,.176f,.103f,.103f,s*16);
-        m.Disk(mechCoal,.063f*s,0,-.145f,.091f,.032f,2);
-        m.Disk(mechCell,.063f*s,0,-.166f,.064f,.024f,2);
-        return m;
-    }
     static Mould Pauldron(int s){
         var m=new Mould();
         Carapace(m,mechCoal,-.055f,.251f,.274f,.318f,.205f);
-        Carapace(m,mechEnamel,.043f,.294f,.211f,.322f,.245f);
+        Carapace(m,mechEnamel,.051f,.294f,.179f,.31f,.254f);
+        m.Oval(mechEnamel,-s*.045f,.106f,0,.256f,.119f,.293f);
+        Lamina(m,mechBrass,s,.235f,.28f,-42,114,.143f,-.058f,.021f);
         Carapace(m,mechBrass,-.042f,.301f,.301f,.33f,.047f);
-        m.Disk(mechBerry,s*.253f,.004f,0,.163f,.11f,0);
+        m.Disk(mechBerry,s*.253f,.004f,0,.167f,.11f,0);
         m.Disk(mechBrass,s*.312f,.004f,0,.122f,.033f,0);
         m.Disk(mechCell,s*.327f,.004f,0,.074f,.026f,0);
-        Lamina(m,mechSteel,s,.289f,.33f,-43,100,.037f,.02f,.133f);
-        Lamina(m,mechBerry,s,.298f,.348f,-42,98,.045f,.02f,.104f);
-        for(int i=-1;i<=1;i++)Lamina(m,mechCoal,s,.31f,.362f,6+12*i,7,.05f,0,.064f);
-        return m;
-    }
-    // A forged plate with a proud mid-rib and a rolled, recessed return.
-    // The face tapers at the chin, leaving the hinge free on either side.
-    static void JawPlate(Mould m,Color metal,float breadth,float front,float height){
-        m.work.Patch(30,12,metal,(u,v)=>{
-            float x=2*u-1,ax=Abs(x),z=x*x;
-            float edge=Min(15*(1-ax),12*Min(v,1-v));
-            float lip=SmoothStep(0,1,edge);
-            float bevel=1-SmoothStep(0,1,edge-.92f);
-            float y=height*(v-.56f)+.044f*z-.012f*Cos(PI*x);
-            return P(x*breadth*(.76f+.33f*v),y-.101f,
-              front+.117f*z+.019f*ax+.023f*Sin(v*PI+.9f)+.027f*bevel+.03f*(1-lip));
-        });
-    }
-    static Mould Visor(){
-        var m=new Mould();
-        Carapace(m,mechEnamel,0,.232f,.33f,.39f,.378f);
-        Carapace(m,mechSteel,.23f,.305f,.19f,.343f,.174f);
-        Carapace(m,mechCoal,.314f,.19f,.153f,.197f,.037f);
-        for(int j=-2;j<=2;j++)m.Block(mechCoal,j*.049f,.235f,-.325f,.022f,.055f,.028f,0);
-        Carapace(m,mechBrass,.163f,.33f,.301f,.399f,.073f);
-        Lamina(m,mechCoal,1,.313f,.416f,-55,110,.044f,0,.163f);
-        JawPlate(m,mechCoal,.27f,-.461f,.21f);
-        JawPlate(m,mechSteel,.247f,-.478f,.188f);
-        for(int k=0;k<3;k++){
-            float y=-.086f-.031f*k;
-            m.Block(mechCoal,0,y,-.475f-.006f*k,.156f-.027f*k,.019f,.017f);
-        }
-        for(int s=-1;s<=1;s+=2){
-            Lamina(m,mechBrass,s,.338f,.438f,0,52,.101f,.047f,.049f);
-            Lamina(m,mechCell,s,.321f,.439f,5,34,.036f,.028f,.037f);
-            m.Block(mechEnamel,s*.179f,-.073f,-.383f,.099f,.19f,.078f,-s*29);
-            m.Disk(mechCoal,s*.282f,.008f,0,.123f,.089f,0);
-            m.Disk(mechBrass,s*.328f,.008f,0,.097f,.037f,0);
-            m.Disk(mechCell,s*.353f,.008f,0,.05f,.022f,0);
-            // Curved laminated cheek plates meeting the temples.
-            m.Block(mechSteel,s*.21f,.004f,-.32f,.091f,.153f,.134f,-21*s);
-            m.Block(mechSteel,s*.24f,.139f,-.283f,.046f,.15f,.112f,-19*s);
-            m.Disk(mechSteel,s*.236f,.027f,-.392f,.013f,.027f,2);
-            for(int n=0;n<4;n++)m.Block(mechCoal,s*.251f,.099f-.034f*n,-.253f,.087f,.013f,.097f,-21*s);
-        }
-        // The anodized crown follows the curvature of the head.
-        for(int side=-1;side<=1;side+=2){
-            Lamina(m,mechBerry,side,.315f,.374f,3,51,.224f,-.032f,.092f);
-            Lamina(m,mechSteel,side,.323f,.388f,6,47,.244f,-.031f,.016f);
-            Lamina(m,mechBrass,side,.338f,.446f,7,33,-.003f,.021f,.013f);
-            m.Disk(mechBrass,.14f*side,-.102f,-.427f,.019f,.014f,2);
-        }
+        Lamina(m,mechSteel,s,.289f,.33f,-48,105,.071f,-.096f,.152f);
+        Lamina(m,mechBerry,s,.298f,.348f,-47,103,.073f,-.096f,.126f);
+        Lamina(m,mechCoal,s,.302f,.358f,-16,42,.034f,-.03f,.079f);
+        for(int i=-1;i<=1;i++)Lamina(m,mechSteel,s,.308f,.37f,4+11*i,5,.024f-.008f*i,0,.058f);
+        for(int i=-1;i<=1;i+=2)m.Disk(mechBrass,.163f*i,.043f-.033f*s*i,-.304f,.016f,.045f,2);
         return m;
     }
     void BuildArmor(Transform parent){
         shellFinish=Mat("SolsticeMetal",Color.white);
+        ImportArmor(parent);
         podState=new MaterialPropertyBlock();
         // The helmet bolts to a separate articulated neck ring. Shutter
         // slats and a dark centre remain after the mask pops off.
@@ -291,6 +221,18 @@ sealed partial class Plaza {
                 cylinder.Disk(mechSteel,side*r*.54f,.237f,-r*.87f,.023f,.33f);
                 cylinder.Disk(mechBrass,side*r*.54f,.07f,-r*.87f,.042f,.053f);
             }
+            if(i>=4){
+                // The shin takes the knee with it when the leg folds.
+                float hinge=i<6?.36f:-.36f;
+                cylinder.Oval(mechCoal,0,hinge,0,.176f,.421f,.166f);
+                if(i>=6){
+                    cylinder.Oval(mechSteel,0,hinge,-.121f,.148f,.319f,.082f);
+                    cylinder.Oval(mechEnamel,0,hinge,-.159f,.131f,.287f,.059f);
+                    Lamina(cylinder,mechBrass,1,.163f,.218f,-37,74,hinge+.018f,0,.057f);
+                    for(int side=-1;side<=1;side+=2)
+                        cylinder.Disk(mechSteel,side*.142f,hinge,-.038f,.079f,.07f,0);
+                }
+            }
             rams[i]=cylinder.Attach(parent,shellFinish,"Hydraulic link");
         }
         var powder=new Mould();
@@ -301,7 +243,7 @@ sealed partial class Plaza {
             float ridge=1+.094f*Cos(7*angle)+.045f*Sin(13*angle);
             float r=v*ridge;
             float pile=Exp(-19*(v-.61f)*(v-.61f));
-            float lip=.166f+.029f*Sin(5*angle)+.019f*Cos(11*angle)+.042f*Cos(angle);
+            float lip=.138f+.028f*Sin(5*angle)+.013f*Cos(11*angle)+.053f*Cos(angle);
             float grains=.013f*Sin(31*angle+v*45)+.008f*Cos(17*angle-55*v);
             return P(.74f*r*Sin(angle),(.024f+lip*pile+grains*v)*(1-StepAt(v,.84f,1)),.638f*r*Cos(angle));
         });
@@ -315,7 +257,7 @@ sealed partial class Plaza {
             bootMarks[j]=GagShadow("Boot depression",parent);
             Panel(j,Sabaton(s),"Gilt sabaton","Boot"+hand,.63f+.21f*j,s,Vector3.zero);
             Panel(3+j,Pauldron(s),"Segmented pauldron","Chest",1.47f+.21f*j,s,P(.49f*s,.224f,0));
-            Panel(5+j,Gauntlet(s),"Servo gauntlet","Glove"+hand,1.96f+.19f*j,s,Vector3.zero);
+
             var pod=new Mould();
             pod.Block(mechSteel,-.315f*s,.032f,0,.71f,.216f,.178f);
             pod.Lathe(mechEnamel,0,0,0,.208f,.133f,.812f);
@@ -328,7 +270,7 @@ sealed partial class Plaza {
             pod.Disk(mechBrass,0,.351f,0,.164f,.062f);
             pod.Block(mechCoal,0,.046f,-.166f,.103f,.381f,.065f);
             pod.Block(mechCell,0,.046f,-.178f,.065f,.321f,.046f);
-            Panel(7+j,pod,"Solstice jet","Chest",2.43f+.27f*j,s,P(.736f*s,.202f,.28f));
+            Panel(7+j,pod,"Solstice jet","Chest",2.56f+.14f*j,s,P(.736f*s,.202f,.28f));
             var fin=new Mould();
             for(int k=0;k<3;k++){
                 float reach=.337f-.062f*k;
@@ -339,8 +281,6 @@ sealed partial class Plaza {
             podLights[j]=outerSuit[7+j].model.GetComponent<Renderer>();
             podLights[j+2]=mechVanes[j].GetComponent<Renderer>();
         }
-        Panel(2,Reactor(),"Polar star reactor","Chest",1.18f,-1,P(0,-.057f,0));
-        Panel(9,Visor(),"Graphite faceplate","Head",2.99f,1,P(0,.122f,-.049f));
     }
 
     // Each rigid shell enters on its own tangent, including two from
@@ -352,6 +292,7 @@ sealed partial class Plaza {
             case 3:case 4:return P(side*2.81f,3.51f,.4f);
             case 5:case 6:return P(side*2.63f,1.47f,-1.9f);
             case 7:case 8:return P(side*3.91f,2.8f,3.26f);
+            case 10:case 11:return P(side*1.9f,-.67f,-2.65f);
             default:return P(-.48f,4.64f,-1.72f);
         }
     }
@@ -375,26 +316,47 @@ sealed partial class Plaza {
             pos+=P(.096f*unseat,.12f*unseat+Bounce(t-ArmorBeat.Clonk,.88f,13),-.08f*unseat);
             rot*=Quaternion.Euler(-13*unseat,0,16*unseat);
         }
-        if(t>=ArmorBeat.Toss){
+        // Save the actual release frame, including the seated head tilt.
+        // Skipping frames can cross the contact and the release in one tick.
+        if(t<=ArmorBeat.Toss||previous<ArmorBeat.Clonk){
+            tossOrigin=pos;
+            tossRotation=rot;
+        }
+        if(t>ArmorBeat.Toss){
             float toss=InverseLerp(ArmorBeat.Toss,8.86f,t);
-            pos=Vector3.Lerp(P(-.074f,1.31f,-.38f),P(.92f,.357f,.34f),toss);
-            pos.y+=3.11f*toss*(1-toss)+Bounce(Max(0,t-8.86f),1.32f,14);
             float skip=Max(0,t-8.86f);
-            pos.x+=skip*2.92f;
-            rot=Quaternion.Euler(-12+31*toss,72*toss,-394*toss-260*skip);
+            var touch=P(1.18f,.375f,-.18f);
+            pos=Vector3.Lerp(tossOrigin,touch,toss);
+            pos.y+=3.84f*toss*(1-toss)+Bounce(skip,2.89f,14);
+            // On a wide display the second kick has further to travel.
+            float edge=cam.aspect*Tan(.5f*cam.fieldOfView*Deg2Rad)*5.82f;
+            pos.x+=skip*Max(3.32f,(edge+.62f-touch.x)/(ArmorBeat.End-8.86f));
+            pos.z-=skip*.66f;
+            rot=Quaternion.AngleAxis(-405*toss-399*skip,Vector3.forward)*tossRotation*Quaternion.Euler(19*toss,71*toss,0);
+            if(skip>0&&skip<.33f){
+                float flare=1-StepAt(skip,0,.275f);
+                Vector3 hit=touch-Vector3.up*.32f;
+                haze.Dot(hit,.94f,Tint(Ice,flare*.54f));
+                for(int n=0;n<24;n++){
+                    var v=P(2.1f*Signed(n),1.7f+2.91f*SeedFx(n+109),1.7f*Signed(n+71));
+                    var tip=hit+v*skip-Vector3.up*(skip*skip*10);
+                    lines.Line(tip,tip-v*.021f,.015f,Tint(n%3==0?Amber:Ice,flare));
+                }
+            }
         }
         node.SetPositionAndRotation(pos,rot);
-        node.localScale=Vector3.one*(1-StepAt(t,9.16f,9.24f));
+        node.localScale=Vector3.one;
         float contact=1-StepAt(pos.y,.34f,.85f);
         SetShade(bootMarks[0],pos,contact,contact);
     }
     void ArmorFrame(float t,Nicholas santa){
+        if(!stageSets[spectacle-7].gameObject.activeSelf)stageSets[spectacle-7].gameObject.SetActive(true);
         float E(float a,float b)=>StepAt(t,a,b);
         float B(float a,float b,float c,float d)=>GateAt(t,a,b,c,d);
         shellFinish.SetTexture("_Square",backdrop.mainTexture);
         float fault=B(ArmorBeat.Failure,4.66f,5.56f,5.88f);
         float boost=B(ArmorBeat.Boost,4.93f,5.07f,ArmorBeat.Cutoff);
-        float charge=B(2.97f,3.5f,ArmorBeat.Dive,5.72f)*(1-.42f*fault*Pow(Sin(31*t),2));
+        float charge=B(2.75f,3.48f,ArmorBeat.Dive,5.72f)*(1-.42f*fault*Pow(Sin(31*t),2));
         float jets=B(3.83f,ArmorBeat.Lift,ArmorBeat.Cutoff,5.27f);
         float unfold=B(2.97f,3.43f,5.13f,5.47f);
         foot.localScale*=1-.71f*B(ArmorBeat.Lift,4.45f,5.09f,ArmorBeat.Dive)-.59f*B(6.62f,6.86f,7.13f,ArmorBeat.Seat);
@@ -413,7 +375,7 @@ sealed partial class Plaza {
         for(int k=0;k<outerSuit.Length;k++){
             var plate=outerSuit[k];
             var node=plate.model;
-            float outAt=k==9?ArmorBeat.Pop:k>=7?5.66f+.17f*(k-7):k<2?5.96f+.26f*k:
+            float outAt=k>=10?6.01f+.095f*(k-10):k==9?ArmorBeat.Pop:k>=7?5.66f+.17f*(k-7):k<2?5.96f+.26f*k:
                 k>=5?6.24f+.09f*(k-5):6.54f-.056f*(k-2);
             float u=InverseLerp(plate.at-.545f,plate.at,t);
             float back=k==9?0:InverseLerp(outAt,outAt+.46f,t);
@@ -425,6 +387,7 @@ sealed partial class Plaza {
                 santa.SocketFrame(plate.socket,out var anchor,out var basis);
                 plate.fixedPos=anchor+basis*plate.offset;
                 plate.fixedRot=basis;
+                if(k==5||k==6||k>=10)DockArm(plate,santa,k,t);
             }
             Vector3 locked=plate.fixedPos;
             Quaternion rot=plate.fixedRot;
@@ -454,6 +417,11 @@ sealed partial class Plaza {
             node.localScale=Vector3.one*SmoothStep(0,1,Min(travel*4.2f,1));
             float snap=GateAt(t-plate.at,-.05f,0,.034f,.195f);
             var light=pt-Vector3.forward*(k==2||k==9?.58f:.205f);
+            if(k>=10){
+                var fingers=servo[k-10];
+                fingers.Pose(t,k==10);
+                light=node.TransformPoint(EmitterSeat);
+            }
             if(arc>.02f){
                 haze.Dot(light,.93f,Tint(Ice,.41f*arc));
                 for(int i=0;i<7;i++){
@@ -476,7 +444,7 @@ sealed partial class Plaza {
         chinLink.localScale=Vector3.one*B(2.32f,2.71f,6.36f,6.54f);
         for(int j=0;j<2;j++){
             var shoulder=outerSuit[3+j].model.position;
-            var fist=outerSuit[5+j].model.position;
+            var fist=j==0?santa.Left:santa.Right;
             var boot=outerSuit[j].model.position;
             santa.SocketFrame(j==0?"ForeL":"ForeR",out var elbow,out _);
             santa.SocketFrame(j==0?"ThighL":"ThighR",out var hip,out _);
@@ -492,16 +460,18 @@ sealed partial class Plaza {
                 tr.SetPositionAndRotation(start+.5f*delta,axis);
                 tr.localScale=P(1,delta.magnitude+.068f,1)*extend;
             }
-            Link(j,shoulder,elbow,arm);Link(2+j,elbow,fist,arm);
+            Link(j,shoulder,elbow,arm);
+            Link(2+j,elbow,fist,arm*.72f);
             Link(4+j,hip,knee,leg);Link(6+j,knee,boot,leg);
             float contact=B(.63f+.21f*j,.75f+.21f*j,ArmorBeat.Lift,4.28f);
             if(t<ArmorBeat.Pop)SetShade(bootMarks[j],boot,.99f*contact,1.26f*contact);
         }
-        var core=chest.TransformPoint(P(0,0,-.611f));
+        var core=chest.TransformPoint(CoreSeat);
+        Energize(t,charge,fault,core);
         if(charge>0){
             float gleam=B(3.15f,3.81f,3.91f,4.17f);
-            haze.Dot(core,1.38f,Tint(Ice,.34f*charge));
-            stars.Dot(core,.48f+.62f*gleam,Tint(Color.white,charge*.84f),t*.73f);
+            haze.Dot(core,1.06f,Tint(Ice,.25f*charge));
+            stars.Dot(core,.34f+.51f*gleam,Tint(Color.white,charge*.71f),t*.73f);
             lines.Line(core-Vector3.right*1.43f,core+Vector3.right*1.43f,.065f,Tint(Ice,gleam));
             for(int i=0;i<85;i++){
                 float a=i*2.39996f-.94f*t;
@@ -513,23 +483,25 @@ sealed partial class Plaza {
         }
         // The raised gauntlet focuses a narrow lance up through a stack
         // of expanding ion rings. Thrust follows the sockets on the back.
-        float lance=B(3.80f,3.95f,4.16f,4.55f);
+        float lance=B(3.82f,3.94f,4.10f,4.32f);
         if(lance>0){
-            var origin=outerSuit[5].model.position+P(0,.15f,-.085f);
-            var dir=P(.32f,1,0);
+            var origin=outerSuit[10].model.TransformPoint(EmitterSeat);
+            var dir=-outerSuit[10].model.forward;
             Vector3 end=origin+dir*4.7f;
             haze.Dot(origin,2.8f,Tint(Ice,lance*.69f));
             stars.Dot(origin,1.76f,Tint(Color.white,lance),2*t);
             lines.Line(origin,end,.31f*lance,Tint(Ice,.93f*lance));
             lines.Line(origin,end,.122f*lance,Tint(Color.white,lance));
+            var right=Vector3.Cross(dir,Vector3.forward).normalized;
+            var depth=Vector3.Cross(dir,right);
             for(int i=0;i<4;i++){
                 float phase=Repeat((t-3.8f)*2.1f+.25f*i,1);
                 float rad=(.17f+.58f*phase)*lance;
                 var center=origin+dir*(phase*1.56f);
-                Vector3 last=center+Vector3.right*rad;
+                Vector3 last=center+right*rad;
                 for(int n=1;n<=24;n++){
                     float a=PI*n/12;
-                    var tip=center+rad*P(Cos(a),-.31f*Cos(a)+.23f*Sin(a),Sin(a));
+                    var tip=center+rad*(Cos(a)*right+Sin(a)*depth);
                     lines.Line(last,tip,.016f,Tint(ivorySpark,lance*(1-phase)));
                     last=tip;
                 }
@@ -547,7 +519,7 @@ sealed partial class Plaza {
                     power*=1-StepAt(failure,0,.064f)+.39f*GateAt(failure,.11f,.15f,.16f,.24f);
                     float smoke=1-StepAt(failure,.28f,.57f);
                     var alarm=pod.TransformPoint(P(0,.043f,-.212f));
-                    haze.Dot(vent,1.02f,Tint(Rose,smoke*.67f));
+                    haze.Dot(vent,1.24f,Tint(Rose,smoke*.76f));
                     stars.Dot(alarm,.54f,Tint(Amber,smoke*(.7f+.3f*Sin(t*48))),t);
                     for(int n=0;n<28;n++){
                         float a=(failure-.17f*SeedFx(n))/.39f;
@@ -573,7 +545,19 @@ sealed partial class Plaza {
                     var streak=vent+dir*(a*length)+RadFx(n)*width*(.23f+SeedFx(n)*.26f)*(1-.63f*a);
                     lines.Line(streak,streak-dir*Min(.32f,a*length),.027f,Tint(n%2==0?flame:Color.white,power*(1-a)));
                 }
-                if(jet.y<.41f)haze.Dot(jet,1.7f,Tint(flame,.68f*power));
+                if(jet.y<.41f){
+                    haze.Dot(jet,1.7f,Tint(flame,.68f*power));
+                    // Each pod blows its own plume radially along the surface.
+                    float wash=power*(1-StepAt(jet.y,.13f,.41f));
+                    for(int n=0;n<25;n++){
+                        float a=Repeat((t-ArmorBeat.Lift)*2.8f+SeedFx(n),1);
+                        var v=RadFx(n+31*j);
+                        var pt=jet+(.063f+a*(.65f+.79f*SeedFx(n+93)))*v;
+                        pt.y=.033f+Sin(PI*a)*(.07f+.14f*SeedFx(n+39));
+                        if(n%3==0)Puff(pt,.21f+a*.37f,.83f*wash*(1-a),n,0,.61f);
+                        lines.Line(pt,pt+.083f*v,.019f,Tint(ivorySpark,wash*(1-a)));
+                    }
+                }
             }
         }
         var launch=P(-.32f,0,.19f);
@@ -590,7 +574,7 @@ sealed partial class Plaza {
         }
         if(previous<ArmorBeat.Rebound&&t>=ArmorBeat.Rebound)Burst(P(.68f,.32f,-.27f),Color.white,29,1.74f);
         if(previous<ArmorBeat.Clonk&&t>=ArmorBeat.Clonk)Burst(santa.HatTop,Amber,21,1.46f);
-        if(previous<8.86f&&t>=8.86f)GroundHit(P(.92f,0,.34f),.34f);
+        if(previous<8.86f&&t>=8.86f)GroundHit(P(1.18f,0,-.18f),.38f);
         float bank=B(5.34f,5.59f,6.65f,7.39f);
         mechSnow.position=drift;
         mechSnow.localScale=P(1.25f*bank,bank*(2.46f+.56f*B(ArmorBeat.Dive,5.58f,5.61f,5.86f)),1.29f*bank);

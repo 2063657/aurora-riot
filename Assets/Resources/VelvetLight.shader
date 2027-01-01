@@ -23,7 +23,7 @@ Shader "North/VelvetLight" {
  float _Lunar;float _Workshop;float _Now;float _Giant;float4 _SpillLight;float4 _Spectacle;float4 _BellPlane;float _Fabric,_LooseCollar,_Metal,_DeepPit,_CreamAge;
  float _PlazaRime;float4 _Tint, _Weather, _Stain, _BrowXYZ;
  struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 w:TEXCOORD1; float3 n:TEXCOORD2; float4 t:TEXCOORD3; float2 sock:TEXCOORD4;float3 rest:TEXCOORD5;};
- float4 _Costume,_SockGain;
+ float4 _Costume,_SockGain,_ArmorFit;
  float4x4 _SockL,_SockR;
  float4x4 _HeadFrame;float4 _Animal;float _Stride,_HoofLift;
  V vert(appdata_full v) {
@@ -202,6 +202,13 @@ Shader "North/VelvetLight" {
     return half4(scenicLight(lit,i.w,n),1);
  }
  half4 frag(V i):SV_Target {
+ if(_Fabric>.5){
+    if(_ArmorFit.x>.0 && abs(i.rest.x)<.37)clip(2.35-.86*_ArmorFit.x-i.rest.y);
+    if(_ArmorFit.y>.0 && abs(i.rest.x)<.49 && i.rest.y>.82 && i.rest.y<1.59)
+        clip(.61-.56*_ArmorFit.y-abs(i.rest.z));
+    if(i.uv.x>=8. || (i.rest.y>1.27 && abs(i.rest.x)>.51))
+        clip(.5-(i.rest.x<0?_ArmorFit.z:_ArmorFit.w));
+ }
  // Triangles crossing the freeze line must not stretch down to the pool.
  if(_Spectacle.z>.0001 && i.w.x>_Spectacle.y+.003){
     float d=i.w.x-_Spectacle.y;
@@ -272,6 +279,9 @@ Shader "North/VelvetLight" {
                 id<7 ? float3(.8,.29,.35) : float3(.68,.26,.23);
    return finishSuit(color*(.87+.19*abs(dot(n,key))),i,n,v);
  }
+ // The stretch liner fills the gaps between the articulated knee and hip.
+ if(_Fabric>.5&&_ArmorFit.y>0&&i.rest.y<.89)
+    base=lerp(base,float3(.072,.086,.105)*(.61+base.r),_ArmorFit.y);
  float nv=saturate(dot(n,v)); float rim=pow(1.-nv,3);
  float3 sky=float3(.14,.64,1.2)*_Weather.x+float3(.7,.28,1.1)*_Weather.y+float3(1,.36,.09)*_Weather.z+float3(.26,1,.59)*_Weather.w;
  float3 col=base*(float3(.44,.46,.56)+float3(.67,.61,.54)*saturate(dot(n,key)*.85+.15)+float3(.21,.17,.14)*saturate(dot(n,fill)));

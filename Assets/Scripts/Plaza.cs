@@ -603,6 +603,11 @@ sealed partial class Plaza {
         Shader.SetGlobalFloat("_Now",t);
         // The ground in the painted village and the physical floor must travel together.
         // Rotate and translate the camera only on impacts. Never track vertical jumps.
+        if(spectacle==12&&cam.fieldOfView>35){
+            float age=t-began;
+            cam.fieldOfView-=6.2f*GateAt(age,1.84f,3.13f,3.58f,4.23f)
+                              +4.3f*GateAt(age,7.43f,7.99f,8.45f,9.15f);
+        }
         float h=44*Tan(cam.fieldOfView*Deg2Rad*.5f);
         Vector3 jolt=new Vector3(.034f*Sin(42*t),.048f*Sin(51*t),0)*shake;
         if(shake<.016f)jolt=Vector3.zero;

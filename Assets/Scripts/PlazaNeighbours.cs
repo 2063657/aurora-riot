@@ -165,7 +165,7 @@ sealed partial class Plaza {
         Vector3 lastPoint;
         public ArcticAnimal(Plaza plaza,bool isPenguin,Material soft,bool chick=false){
             bird=isPenguin;young=chick;
-            size=young?.565f:bird?.805f:.515f;
+            size=young?.565f:bird?.805f:.57f;
             root=new GameObject(young?"Chick path":bird?"Penguin path":"Cub path").transform;
             body=plaza.Model(bird?"Emperor":"PolarCub",size);
             body.SetParent(root,false);
@@ -177,8 +177,9 @@ sealed partial class Plaza {
             foreach(var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>())skin.updateWhenOffscreen=true;
             if(young)DressChick();
             if(!bird){
-                body.localScale=Vector3.Scale(body.localScale,new Vector3(1.06f,.96f,.84f));
-                if(bones[0]!=null)bones[0].localScale*=1.19f;
+                // The new cub has a shorter back and much broader cheeks than the old rig.
+                body.localScale=Vector3.Scale(body.localScale,new Vector3(1.015f,1,.95f));
+                if(bones[0]!=null)bones[0].localScale*=1.105f;
             }
             shadow=Quad("Footfall",soft);
         }
@@ -201,7 +202,8 @@ sealed partial class Plaza {
             var wrap=scarf.Attach(body,Mat("NoelFoil",Color.white),"Knitted scarf");
             wrap.localScale=Vector3.one*(size/body.localScale.y);
         }
-        public Vector3 Pickup=>bones[0]!=null?bones[0].position+root.rotation*new Vector3(0,-.053f,bird?-.17f:-.184f):root.position+Vector3.up*.35f;
+        public Vector3 Pickup=>bones[0]==null?root.position+Vector3.up*.35f:
+            bones[0].position+(bird?root.rotation*new Vector3(0,-.053f,-.17f):HeadFrame*new Vector3(0,-.038f,-.232f));
         void Turn(int i,float x,float y,float z){
             Transform bone=bones[i];
             if(bone==null)return;
@@ -312,6 +314,12 @@ sealed partial class Plaza {
             body.localPosition=new Vector3((bird?-.037f:-.01f)*bob,.005f*Sin(t*3)+.017f*pace*(1+pulse),0);
             body.localRotation=Quaternion.Euler(-1.2f*pace-2*sniff,180,roll);
             float look=-Sin(yaw*Deg2Rad)*(bird?38:23)+11*Sin(2.1f*t+side)+side*18*alert;
+            if(!bird){
+                float peek=(1-pace)*(1-flap)*(1-fetch)*GateAt(Repeat(t+.8f,5.4f),.08f,.6f,1.51f,2.2f);
+                look=Lerp(look,Clamp(Mathf.DeltaAngle(yaw,18),-31,31),peek);
+                sniff*=1-.8f*peek;
+                body.localPosition=new Vector3(-.008f*bob,-.009f+.006f*pace*pulse,0);
+            }
             if(young)look=Lerp(look,-17,1-pace);
             Turn(0,(young?-21:-41)*take+3+3*Sin(t*3+side)-sniff*(bird?19:26)+12*alert+3*pulse+flap*12+14*skip,look,-.65f*roll+6*Cos(2.6f*t));
             for(int j=0;j<2;j++){
@@ -322,12 +330,13 @@ sealed partial class Plaza {
                         hand*(4+8*pace+22*alert+flap*(48+19*Sin(25*t+hand))+45*skip));
                     Turn(3+j,23*walk+hand*flap*32*tossing,3*hand,0);
                 }else{
-                    Turn(1+j,17*walk+flap*(21+29*hand*tossing),0,hand*flap*14);
-                    Turn(3+j,-16*walk+flap*(-14-25*hand*tossing),0,hand*flap*11);
+                    float gait=pace*Sin(steps*2*PI-.56f)*hand;
+                    Turn(1+j,13*walk+flap*(21+29*hand*tossing),0,hand*flap*14);
+                    Turn(3+j,-12*Lerp(gait,walk,trot)+flap*(-14-25*hand*tossing),0,hand*flap*11);
                 }
             }
             shadow.SetPositionAndRotation(new Vector3(point.x,.005f,point.z),facing*Quaternion.Euler(90,0,0));
-            shadow.localScale=new Vector3(1.12f,bird?.93f:2.57f,1)*size*Clamp01(1-point.y*1.76f);
+            shadow.localScale=new Vector3(1.12f,bird?.93f:2.16f,1)*size*Clamp01(1-point.y*1.76f);
             plaza.DrawIntoWell(root,shadow,young?.125f:bird?.07f:.21f);
             if(delta>0&&delta<.25f&&point.y<.05f){
                 Vector3 nose=root.TransformPoint(Vector3.back*(young?.12f:bird?.18f:.30f));

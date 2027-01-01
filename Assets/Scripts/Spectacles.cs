@@ -78,7 +78,10 @@ sealed partial class Plaza {
         StopSpectacle();
     }
     public void BeginSpectacle(int id,float now){
-        StopSpectacle();spectacle=id;began=now;previous=-1;stageSets[id-7].gameObject.SetActive(true);
+        StopSpectacle();spectacle=id;began=now;previous=-1;
+        // On first load the shell pieces still have the FBX origin. Wait
+        // for their first socket update before exposing them to the camera.
+        if(id!=12)stageSets[id-7].gameObject.SetActive(true);
     }
     void StopSpectacle(){
         EndMarch();

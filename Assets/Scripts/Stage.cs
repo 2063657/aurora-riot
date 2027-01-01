@@ -153,16 +153,16 @@ public sealed partial class Stage:MonoBehaviour {
             S(4.61f,"Collision",.66f,1.16f);V(4.77f,"Oof");S(5.17f,"Bell",.36f);V(5.5f,"Seriously");break;
         case 12:
             S(.05f,"Whoosh");V(.7f,"Whoa");
-            foreach(float lockAt in new[]{.63f,.84f,1.18f,1.47f,1.68f,1.96f,2.15f,2.43f,2.7f,2.99f})
+            foreach(float lockAt in new[]{.63f,.84f,1.18f,1.47f,1.68f,1.96f,2.15f,2.31f,2.45f,2.56f,2.7f,2.99f})
                 S(lockAt-.06f,"Latch",lockAt<2.9f?.42f:.62f,lockAt<2.9f?.16f:.42f);
-            S(3.18f,"Lift");S(3.63f,"Arc",.41f);S(ArmorBeat.Lift,"JetPack",.65f,1.03f);S(ArmorBeat.Lift,"GaleHit",.46f);
+            S(2.82f,"Clapper",.18f,.18f);S(3.18f,"Lift");S(3.63f,"Arc",.41f);S(ArmorBeat.Lift,"JetPack",.65f,1.03f);S(ArmorBeat.Lift,"GaleHit",.46f);
             S(ArmorBeat.Failure,"Snap",.57f,.32f);S(4.74f,"Squeak",.41f);V(4.78f,"Yikes");S(5.02f,"Whoosh");
             S(ArmorBeat.Dive,"Collision",.8f,1.42f);S(ArmorBeat.Dive,"Squelch",.47f);V(5.63f,"Muffled");
             S(5.96f,"Latch",.38f);S(6.22f,"Latch",.43f);
             S(ArmorBeat.Pop,"Pop",.71f,.61f);S(6.65f,"Whoosh",.45f);V(6.69f,"Whoa");
             S(ArmorBeat.Rebound,"Squeak",.33f);S(ArmorBeat.Seat,"Collision",.59f,.86f);V(7.4f,"Oof");
             S(ArmorBeat.Clonk,"Clapper",.71f,.54f);S(8.12f,"Bell",.31f);V(8.3f,"Seriously");
-            S(ArmorBeat.Toss,"Whoosh",.27f);S(8.86f,"Clapper",.43f);S(9.05f,"Clapper",.21f);break;
+            S(ArmorBeat.Toss,"Whoosh",.27f);S(8.86f,"Clapper",.43f);S(8.87f,"Snap",.31f,.19f);break;
         case 13:
             S(.11f,"Arc",.32f);V(.48f,"OhNo");S(.99f,"Latch",.52f,.22f);
             S(1.43f,"Snap",.69f,.98f);S(1.42f,"Pop",.68f);S(1.77f,"BlockRain",.71f);

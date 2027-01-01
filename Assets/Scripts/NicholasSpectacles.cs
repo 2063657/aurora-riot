@@ -102,6 +102,16 @@ sealed partial class Nicholas {
                 1-.924f*pancake+wiggle+.245f*pop-.142f*bounce,
                 1+.31f*pancake-.07f*pop);
         }
+        // Cut only the covered cloth, using bind-space coordinates so an
+        // unrelated hand passing in front of the mask remains visible.
+        var coverage=Vector4.zero;
+        if(stunt==62){
+            coverage.x=Max(Beat(t,2.91f,2.99f,6.6f,6.71f),Beat(t,7.93f,7.99f,8.31f,8.39f));
+            coverage.y=Beat(t,1.12f,1.18f,6.54f,6.61f);
+            coverage.z=Beat(t,2.24f,2.31f,6.01f,6.08f);
+            coverage.w=Beat(t,2.38f,2.45f,6.105f,6.175f);
+        }
+        suit.SetVector("_ArmorFit",coverage);
         float split=stunt==59?Beat(t,.41f,1.58f,6.47f,6.61f):0;
         suit.SetVector("_Spectacle",new Vector4(split,Lerp(center.x,0,Ease(t,3.95f,4.32f)),
             stunt==59?Beat(t,4.32f,5.16f,5.60f,6.40f):0,stunt==59?Ease(t,5.57f,6.35f):0));
