@@ -6,10 +6,28 @@ from urllib.request import urlopen
 from urllib.parse import urlparse, parse_qs
 
 HOST='127.0.0.1'
-URL='http://127.0.0.1:15172'
+WEB_PORT=15182
+URL=f'http://{HOST}:{WEB_PORT}'
 PANEL=Path(__file__).with_name('director.html')
-PORT=15202
-APP=PANEL.resolve().parent.parent/'圣诞老人手忙脚乱.app'
+PORT=15222
+def find_app(root):
+    name='圣诞老人手忙脚乱.app'
+    settings=root/'ProjectSettings'/'ProjectSettings.asset'
+    candidates=[]
+    if settings.is_file():
+        with settings.open(encoding='utf-8') as lines:
+            version=next((line.split(':',1)[1].strip() for line in lines
+                          if line.strip().startswith('bundleVersion:')), '')
+        if version:
+            candidates.append(root/'Build'/f'圣诞老人手忙脚乱-v{version}'/name)
+        candidates.append(root/'Build'/name)
+    candidates.append(root/name)
+    for path in candidates:
+        if (path/'Contents/Info.plist').is_file():
+            return path
+    sys.exit('未找到游戏程序，请检查试玩包是否完整。预期位置为 '+str(candidates[0]))
+
+APP=find_app(PANEL.resolve().parent.parent)
 with (APP/'Contents/Info.plist').open('rb') as info:
     VERSION='v'+plistlib.load(info)['CFBundleShortVersionString']
 EDITION=('winter/'+VERSION).encode()
@@ -37,11 +55,11 @@ def ask(data):
         sock.settimeout(.65)
         sock.connect((HOST,PORT))
         sock.send(data)
-        return sock.recv(2048)
+        return sock.recv(16384)
 def send(event):
     if event.get("type")=="control":
         cmd=event.get("key")
-        if cmd not in ("T","C","M","D","J","G","F","P","V","L","Tab","R","H"):raise ValueError
+        if cmd not in ("T","C","M","D","J","G","F","P","V","L","Tab","K","R","H","plaza","moon","ocean","mars","ancient","basalt","airship"):raise ValueError
         return ask(("panel:"+cmd).encode())
     if event.get('type') not in ('gift','chat','like'): raise ValueError
     obj={'type':event['type'],'spell':str(event.get('spell',''))[:10],
@@ -68,6 +86,9 @@ class Director(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host')!=urlparse(URL).netloc:return self.reply(404)
         if self.path=='/edition':return self.reply(200,EDITION)
+        if self.path=='/lunar':
+            try:return self.reply(200,ask(b'panel:catalog'))
+            except OSError:return self.reply(503)
         if self.path=='/status':
             self.server.last_browser=time.monotonic()
             try:return self.reply(200,ask(b'panel:status'))
@@ -96,23 +117,14 @@ def connected():
         with urlopen(URL+'/edition',timeout=.95) as r:return r.read(80)==EDITION
     except OSError:return False
 
-def select_panel():
-    # Keep the usual address unless another edition already owns it.
-    global URL
-    for number in (15172,15173,15174):
-        URL=f'http://{HOST}:{number}'
-        if connected():return True
-    URL=f'http://{HOST}:15172'
-    return False
-
 def ensure(start_game):
-    if not select_panel():
+    if not connected():
         subprocess.Popen([sys.executable,'-B','-S',str(PANEL.with_name('console_face.py')),'--headless'],
             start_new_session=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for _ in range(36):
             time.sleep(.16)
-            if select_panel():break
-        else:sys.exit('网页端口正由其他版本占用。请退出旧版游戏后重新打开操控台。')
+            if connected():break
+        else:sys.exit(f'操控台无法连接 {URL}，请检查固定端口是否已被其他程序占用。')
     if start_game and launch()[0]!=202:sys.exit("启动未成功。请检查是否有其他版本在运行。")
     subprocess.run(['/usr/bin/open',URL+'/'],check=True)
 
@@ -124,15 +136,12 @@ if __name__=='__main__':
     if not args.headless:
         ensure(args.game)
         sys.exit()
-    if select_panel():sys.exit()
-    for number in (15172,15173,15174):
-        URL=f'http://{HOST}:{number}'
-        try:
-            http=HTTPServer((HOST,number),Director)
-            break
-        except OSError:
-            if connected():sys.exit()
-            if number==15174:raise
+    if connected():sys.exit()
+    try:
+        http=HTTPServer((HOST,WEB_PORT),Director)
+    except OSError as exc:
+        if connected():sys.exit()
+        sys.exit(f'无法启动固定地址 {URL}，{exc}')
     with http:
         # Browser and game own independent leases. A tab can always restart the
         # player, and the port is released when both have been closed for a while.

@@ -38,6 +38,7 @@ class NorthArt : AssetPostprocessor {
         t.maxTextureSize=assetPath.Contains("Velvet")||assetPath.Contains("Headlines")?4096:2048;
         t.npotScale=TextureImporterNPOTScale.None;
         t.wrapMode=TextureWrapMode.Clamp;
+        if(assetPath.EndsWith("/EarthAtlas.png"))t.wrapModeU=TextureWrapMode.Repeat;
         t.mipmapEnabled=!(assetPath.Contains("Faces")||assetPath.Contains("Village")||assetPath.Contains("Spells"));
         t.sRGBTexture=!assetPath.Contains("Weave");
         t.textureCompression=assetPath.Contains("Velvet")||assetPath.Contains("Weave")?TextureImporterCompression.CompressedHQ:TextureImporterCompression.Uncompressed;
@@ -55,7 +56,7 @@ public static class NorthBuild {
         if(sm.bones.Length!=50 || sm.sharedMesh.blendShapeCount!=41) throw new System.Exception("Rig import incomplete");
         PlayerSettings.companyName="NorthlightPlay";
         PlayerSettings.productName="圣诞老人手忙脚乱";
-        PlayerSettings.bundleVersion="0.1.45";
+        PlayerSettings.bundleVersion="0.1.61";
         var art=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Emblem.png");
         if(art!=null)PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown,new[]{art},IconKind.Application);
         PlayerSettings.defaultScreenWidth=900;

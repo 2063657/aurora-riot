@@ -75,7 +75,7 @@ sealed class Brush {
     readonly Mesh mesh;
     readonly int[] indices;
     int count;
-    public Brush(Texture2D stamp,int capacity,string name){
+    public Brush(Texture2D stamp,int capacity,string name,string shader="Streak"){
         pos=new Vector3[4*capacity];colors=new Color32[pos.Length];
         var uv=new Vector2[pos.Length];indices=new int[capacity*6];
         for(int k=0;k<capacity;k++){
@@ -84,7 +84,7 @@ sealed class Brush {
             indices[j]=i;indices[j+1]=i+1;indices[j+2]=i+2;indices[j+3]=i;indices[j+4]=i+2;indices[j+5]=i+3;
         }
         mesh=new Mesh();mesh.MarkDynamic();mesh.vertices=pos;mesh.uv=uv;
-        var m=Art.Mat("Streak",Color.white);m.mainTexture=stamp;
+        var m=Art.Mat(shader,Color.white);m.mainTexture=stamp;
         Art.Show(name,mesh,m);
     }
     public void Add(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color col){

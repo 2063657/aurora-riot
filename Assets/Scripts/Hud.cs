@@ -2,20 +2,19 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 using static Northlight.Art;
 namespace Northlight {
-sealed class Hud {
-    readonly Texture2D titles,icons,medal,plate,flare,aura,hairline,fade,button,blank,bar,fill;
+sealed partial class Hud {
+    readonly Texture2D titles,medal,plate,flare,aura,hairline,fade,button,blank,bar,fill;
     readonly Texture2D[] portraits=new Texture2D[4];
-    static readonly string[] gifts={"重力反转","暴雪龙卷","连弹摔坐","救援 · 恢复正常","烟花冲天","冰封炸裂","陨石重击"},
-        giftEN={"Zero gravity","Blizzard","Tumble","SAVE · Reset","Fireworks","Ice burst","Meteor"};
+    static readonly string[] gifts={"重力反转","暴雪龙卷","连弹摔坐","救援 · 恢复正常","烟花冲天","冰封炸裂","陨石重击","火山爆发","黑洞吞噬","冰火交锋","巨人降临","宇宙冲击波","机甲觉醒","方块散架"},
+        giftEN={"Zero gravity","Blizzard","Tumble","SAVE · Reset","Fireworks","Ice burst","Meteor","Volcano","Black hole","Fire and ice","Giant","Cosmic pulse","Power armor","Pixel scatter"};
     readonly Rect[] hits=new Rect[5];
     readonly Font font;
     GUIStyle style;
     float w,unit,clock;bool en,land;
     static readonly Color ivory=new Color(1,.975f,.88f),gold=new Color(1,.84f,.41f),navy=new Color(.012f,.031f,.106f,.94f);
-    static readonly Color[] tones={Ice,new Color(.84f,.56f,1),new Color(1,.35f,.29f),Mint};
     static readonly string[] zn={"失重","龙卷","弹跳","救援"},us={"Float","Twister","Bounce","Rescue"};
     public Hud(){
-        icons=Resources.Load<Texture2D>("Spells");titles=Resources.Load<Texture2D>("Headlines");
+        titles=Resources.Load<Texture2D>("Headlines");
         font=Font.CreateDynamicFontFromOSFont(new[]{"PingFang SC","Heiti SC","Hiragino Sans GB","Microsoft YaHei","Arial Unicode MS","Arial"},44);
         var atlas=Resources.Load<Texture2D>("Faces");
         for(int i=0;i<4;i++)portraits[i]=Portrait(atlas,i);
@@ -62,17 +61,17 @@ sealed class Hud {
         GUI.color=c;GUI.DrawTexture(r,tex);GUI.color=Color.white;
     }
     void Stamp(Texture tex,float x,float y,float width,Color c)=>Picture(tex,Box(x,y,width,width),c);
-    void Spell(int id,float x,float y,float size,Color c){
-        GUI.color=c;GUI.DrawTextureWithTexCoords(Box(x,y,size,size),icons,new Rect(id%2*.5f,id<2?.5f:0,.5f,.5f));GUI.color=Color.white;
-    }
-    void Text(string text,float x,float y,float size,Color color,float max=850,bool outline=true){
+    float LabelWidth(string text,float size){
         if(style==null){
             style=new GUIStyle(GUI.skin.label){font=font,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleCenter,wordWrap=false,richText=false,clipping=TextClipping.Clip,padding=new RectOffset(),margin=new RectOffset()};
             style.normal.textColor=Color.white;
         }
         style.fontSize=RoundToInt(size);
+        return style.CalcSize(new GUIContent(text)).x;
+    }
+    void Text(string text,float x,float y,float size,Color color,float max=850,bool outline=true){
+        float measured=LabelWidth(text,size);
         var label=new GUIContent(text);
-        float measured=style.CalcSize(label).x;
         if(measured>max)style.fontSize=Max(13,FloorToInt(style.fontSize*max/measured));
         var r=Box(x,y,max+12,size*1.9f);
         if(outline){
@@ -86,59 +85,61 @@ sealed class Hud {
         float y=(i==0?542:i==1?579:1050)+8*Sin(t*2.36f+i*2.2f);
         if(wide){x=i==0?.208f:i==1?.792f:.316f;y=i==0?710:i==1?523:348;}
         // Leave the mid-air lanes clear during a pull or a full-square lift.
-        if(!wide&&((actor.type=="gift"&&actor.effect<2)||(actor.type=="chat"&&actor.effect==36))){
+        if(!wide&&((actor.type=="gift"&&(actor.effect<2||actor.effect>=7))||(actor.type=="chat"&&actor.effect==36))){
             y=1340+6*Sin(2*t);
             x=i==1?.847f:.153f;
         }
         return new Vector2(x,y/1920);
     }
-    void VisitorBadge(Visitor v,int i){
+    public bool GroupOpening;
+    void VisitorBadge(Visitor v,int i,int column,int columns){
         float age=clock-v.start;
-        float alpha=Clamp01(age*6)*Clamp01((v.ShowFor-age)*3.4f);
-        if(v.type=="like"&&string.IsNullOrEmpty(v.name))return;
-        if(v.type=="like"&&Award!=null&&Award.tier!=2&&v.name==Award.name&&v.start<=clock-Age+.01f)
-            alpha*=1-SmoothStep(0,1,(Age-.57f)/.18f);
+        float alpha=(v.steadyTag?1:Clamp01(age*6))*Clamp01((v.ShowFor-age)*3.4f);
+        if(v.type=="like"&&(string.IsNullOrEmpty(v.name)||v.spell=="group5"||v.combo&&GroupOpening))return;
+        if(Locked&&v.type!="gift")return;
+        if(Award!=null&&(v.type=="like"||Award.tier>1))return;
+        if(v.type!="like"){
+            if(v.type=="gift")alpha*=Clamp01((3.25f-age)*3.8f);
+            if(alpha>.002f)ActionTag(v,column,columns,alpha);
+            return;
+        }
         if(alpha<.002f)return;
         Vector2 seat=Seat(i,land,clock,v);
         float x=seat.x*w,y=seat.y*1920-28*(1-alpha);
         
         float f=(land?1.16f:1)*(.87f+.13f*alpha+.096f*Sin(age*16)*Exp(-age*6));
-        float d=(v.combo?169:139)*f;Color c=Tint(v.effect<0?gold:v.effect>6?Ice:v.effect>=4?alloy[v.effect-4]:tones[v.effect],alpha);
+        float d=(v.combo?169:139)*f;bool lunar=Theme=="moon";Color c=Tint(lunar?iceBeam:new Color(1,.35f,.29f),alpha);
         Color clear=Tint(Color.white,alpha);
-        Stamp(aura,x,y,d*2.05f,Tint(c,.76f*alpha));Stamp(Rim(0),x,y,d,clear);
+        Stamp(aura,x,y,d*2.05f,Tint(c,.76f*alpha));Stamp(lunar?Hatch():Rim(0),x,y,d,lunar?c:clear);
         Texture tex=v.photo!=null?v.photo:v.icon>=0&&v.icon<4?portraits[v.icon]:blank;
-        Stamp(tex,x,y,d*.836f,clear);
+        Stamp(tex,x,y,d*(lunar?.765f:.836f),clear);
         var label=string.IsNullOrEmpty(v.name)?(en?"Crowd":"全场"):v.name;
         if(tex==blank)Text(System.Globalization.StringInfo.GetNextTextElement(label),x,y,d*.39f,Tint(ivory,alpha),d*.67f);
         Stamp(flare,x-.33f*d,y-.29f*d,d*(.59f+.13f*Sin(clock*5+i)),Tint(ivory,alpha));
-        if(v.type=="like")Stamp(heart,x+.37f*d,y+.19f*d,49*f,new Color(1,.28f,.41f,alpha));
-        else if(v.effect>=4)Stamp(flare,x+.36f*d,y+.24f*d,d*.67f,c);
-        else if(v.type=="gift"&&v.effect>=0)Spell(v.effect,x+.38f*d,y+.211f*d,d*.42f,clear);
+        Stamp(heart,x+.37f*d,y+.19f*d,49*f,new Color(1,.28f,.41f,alpha));
         float width=Min(298,Max(191,65+label.Length*22))*f;
-        Picture(plate,Box(x,y+d*.56f,width,60*f),clear);
+        Picture(lunar?FlightPanel():plate,Box(x,y+d*.56f,width,60*f),clear);
         Text(string.IsNullOrEmpty(v.name)?label:"@"+label,x,y+d*.56f-1,36*f,Tint(ivory,alpha),width-24,false);
-        string msg;
-        if(v.type=="like"){
+        {
             bool earned=v.combo&&v.personal==0;
             float row=y+d*.56f+54*f;
             var edge=earned?gold:new Color(1,.46f,.55f);
-            Picture(plate,Box(x,row,236*f,60*f),Tint(navy,alpha));
-            Picture(button,Box(x,row-3*f,232*f,56*f),Tint(earned?gold:Color.white,alpha));
+            if(lunar)Picture(FlightPanel(),Box(x,row-3*f,234*f,57*f),clear);
+            else{
+                Picture(plate,Box(x,row,236*f,60*f),Tint(navy,alpha));
+                Picture(button,Box(x,row-3*f,232*f,56*f),Tint(earned?gold:Color.white,alpha));
+            }
             int total=earned?Applause.Personal:v.personal;
             int prior=(v.personal+Applause.Personal-v.count%Applause.Personal)%Applause.Personal;
             float swap=SmoothStep(0,1,(age-.14f)/.19f);
             float pop=Sin(PI*Clamp01((age-.19f)/.31f));
             Stamp(heart,x-78*f,row-2*f,36*f,Tint(edge,alpha));
-            string hint=earned&&age>.55f?(en?"Gift ready!":"礼盒到啦"):(en?"Likes ":"已集 ")+total+(en?"":" 赞");
+            string hint=earned&&age>.55f?(lunar?(en?"Gift ready!":"礼盒到啦"):(en?"Gift ready!":"礼盒到啦")):(en?"Likes ":"已集 ")+total+(en?"":" 赞");
             if(swap<1)Text((en?"Likes ":"已集 ")+prior+(en?"":" 赞"),x+19*f,row+(-3-27*swap)*f,32*f,Tint(ivory,alpha*(1-swap)),156*f,false);
             Text(hint,x+19*f,row+(-3+24*(1-swap)-6*pop)*f,(32+9*pop)*f,Tint(Color.Lerp(ivory,gold,pop),alpha*swap),162*f,false);
             if(pop>0)Text("+"+v.count,x+107*f,row-(22+33*swap)*f,32*f,Tint(gold,pop*alpha),80*f,false);
             return;
         }
-        else if(v.type=="gift")msg=(en?"Gift · ":"送礼 · ")+(en?giftEN:gifts)[v.effect];
-        else msg=(en?"Chat · ":"弹幕 · ")+(v.effect>=0?(en?WinterAct.Get(v.effect).en:WinterAct.Get(v.effect).cn):v.message);
-        Picture(v.combo?brass:button,Box(x,y+d*.56f+55*f,(v.combo?307:273)*f,55*f),Tint(v.combo?gold:Color.white,.97f*alpha));
-        Text(msg,x,y+d*.56f+53*f,34*f,Tint(v.combo?navy:ivory,alpha),(v.combo?284:255)*f,false);
     }
     sealed class Entry {
         public string name; public int score,icon; public Texture2D image;
@@ -197,60 +198,52 @@ sealed class Hud {
             return Tint(c,Clamp01((.497f-r)*210));
         });
     }
-    readonly Texture2D brass=Tex(288,96,(x,y)=>{
-        float d=.5f-new Vector2(Max(0,(Abs(x-.5f)-.5f)*3+.5f),y-.5f).magnitude;
-        float light=.45f+.46f*y+.17f*Cos((x-y*.25f)*10);
-        var c=Color.Lerp(new Color(.81f,.68f,.50f),Color.white,light);
-        if(d<.075f)c=Color.Lerp(new Color(.36f,.27f,.17f),Color.white,y);
-        if(d<.024f)c=Color.white;
-        return Tint(c,Clamp01(d*96));
-    });
     void Relief(string label,float x,float y,float size,Color metal,float width){
         Text(label,x,y+3,size,navy,width,false);
         Text(label,x,y,size,metal,width,false);
     }
     public Applause.Reward Award;
     public float Age;
+    public bool Locked,Cinema;
+    public float Wash;
+    void Medallion(Applause.Reward a,float x,float y,float d,float width,float alpha){
+        if(alpha<.01f)return;
+        float shimmer=.74f+.18f*Sin(clock*5+x)+.08f*Min(4,a.votes);
+        Color light=Tint(Color.white,alpha);
+        Stamp(aura,x,y,d*2.5f,Tint(gold,alpha*shimmer*.63f));
+        Stamp(medal,x,y,d,light);
+        Texture tex=a.photo!=null?a.photo:a.icon>=0&&a.icon<portraits.Length?portraits[a.icon]:blank;
+        Stamp(tex,x,y,d*.83f,light);
+        if(tex==blank&&!string.IsNullOrEmpty(a.name))
+            Text(System.Globalization.StringInfo.GetNextTextElement(a.name),x,y,d*.37f,Tint(ivory,alpha),d*.72f);
+        Stamp(flare,x+d*.335f,y-d*.31f,d*.55f,Tint(ivory,alpha*shimmer));
+        Picture(plate,Box(x,y+d*.61f,width,d*.46f),light);
+        Text("@"+a.name,x,y+d*.61f,d*.32f,Tint(ivory,alpha),width-17,false);
+    }
     void Thanks(float cx){
         var a=Award;
         if(a==null)return;
-        if(a.tier!=2&&Age>=.70f&&Age<(a.tier==1?2.18f:1.55f)){
-            // Rise from the box, clear the eyes and hold the name steady at reading height.
-            float u=Clamp01((Age-.70f)/.235f),ease=1-Pow(1-u,3);
-            float alpha=Clamp01(u*2.1f)*Clamp01(((a.tier==1?2.18f:1.55f)-Age)*6.2f);
-            float y=Lerp(1025,477,ease),d=213*(.48f+.52f*ease+.095f*Sin(PI*u));
-            Color light=Tint(Color.white,alpha);
-            for(int j=0;j<16;j++){
-                float angle=j*PI/8+.32f*Age;
-                float r=(.56f+.21f*Sin(8*Age+j))*d;
-                Stamp(flare,cx+Cos(angle)*r,y+Sin(angle)*r,27+11*Cos(9*Age+j),Tint(gold,alpha));
+        float f=Clamp01(Age*5)*Clamp01((a.Duration-Age)*4);
+        if(Theme=="moon"){MissionThanks(a,cx,f);return;}
+        if(a.tier==1){
+            if(a.Count==1){
+                Medallion(a,cx,295-40*f,138,323,f);
+                Text(en?"5 likes · A gift for you!":"集满 5 赞，礼物送给你！",cx,402,46,Tint(gold,f),610);
+            }else{
+                Text(en?"Gifts for everyone!":"集满 5 赞，一起开礼盒！",cx,406,53,Tint(gold,f),742);
+                for(int j=0;j<a.Count;j++){
+                    var seat=Plaza.FanSeat(j,a.Count);
+                    float u=SmoothStep(0,1,(Age-.23f-j*.105f)/.43f);
+                    Medallion(a.At(j),w*seat.x,1920*seat.y+145-23*u,98,Min(196,w*.177f),f*u);
+                }
             }
-            Stamp(aura,cx,y,2.67f*d,Tint(gold,alpha*.83f));
-            Texture tex=a.photo!=null?a.photo:a.icon>=0&&a.icon<portraits.Length?portraits[a.icon]:blank;
-            Stamp(tex,cx,y,.7f*d,light);Stamp(frames[0],cx,y,d,light);
-            if(tex==blank)Text(System.Globalization.StringInfo.GetNextTextElement(a.name),cx,y,.38f*d,Tint(ivory,alpha),d*.5f);
-            Stamp(flare,cx+.33f*d,y-.27f*d,d*.53f,Tint(ivory,alpha));
-            float py=y+d*.49f;
-            Picture(Enamel(0),Box(cx,py+5,392,84),Tint(navy,alpha));
-            Picture(Enamel(0),Box(cx,py,392,84),light);
-            Text("@"+a.name,cx,py-1,45,Tint(ivory,alpha),352,false);
-            Text(en?"Merry Christmas!":"圣诞快乐！送你惊喜",cx,py+63,35,Tint(gold,alpha),356);
+            return;
         }
-        float s=Age-(a.tier==3?.75f:0);
-        if(a.tier==1||s<.8f&&a.tier==3)return;
-        float entry=a.tier==3?.8f:0;
-        float f=Clamp01((s-entry)*5)*Clamp01((7.28f-s)*3.5f);
-        float yy=403+(1-f)*30;
-        if(s>2.58f||s<1.34f){
-            f*=s<1.34f?Clamp01((1.34f-s)*4):Clamp01((s-2.58f)*4);
-            string headline=en?"50 likes · Gift parade":"全场 50 赞 · 圣诞礼物雨";
-            string credit=string.IsNullOrEmpty(a.name)?(en?"Thank you, everyone!":"谢谢每一位观众！"):(en?"Final like by @":"最后一赞来自 @")+a.name;
-            if(s>2.58f&&!string.IsNullOrEmpty(a.contributors))credit=(en?"With ":"一起点亮  ")+a.contributors;
-            Picture(aura,Box(cx,yy,774,277),Tint(gold,f*.57f));
-            Picture(glass,Box(cx,yy,522,79),Tint(Color.white,f));
-            Text(headline,cx,yy-2,42,Tint(gold,f),469,false);
-            Text(credit,cx,yy+68,34,Tint(ivory,f),land?800:508);
-        }
+        if(a.supporters?.Length>0)Parade(a.supporters,f);
+        float tree=a.supporters?.Length==Applause.Group
+            ?SmoothStep(0,1,(Age-Applause.Gala+TreeSpan+.16f)/.28f):0;
+        Text(en?"50 likes · Gift parade":"全场 50 赞 · 圣诞礼物雨",cx,129-63*tree,51-8*tree,Tint(gold,f),805);
+        if(tree>0)Text(en?"Thank you for lighting up the tree!":"谢谢你们一起点亮圣诞树！",cx,139,54,Tint(ivory,f*tree),927);
     }
     // Lay out directly on the output pixel grid, with extra tracking for short CJK labels.
     GUIStyle pixel;
@@ -280,9 +273,9 @@ sealed class Hud {
         float light=.4f+.54f*Clamp01(.49f+y*.48f)+.36f*Exp(-18*((x+.48f)*(x+.48f)+(y-.61f)*(y-.61f)));
         return Tint(Color.white*light,Clamp01(h*170+.5f));
     });
-    static readonly int[] giftOrder={1,4,5,0,6,2};
-    static readonly string[] giftHint={"让他失重飘起","卷他上天","把他弹个四脚朝天","","送他上天翻跟头","冻成冰再炸开","把他炸飞"};
-    static readonly string[] giftHelp={"make Santa float","whirl him away","watch Santa tumble","","launch Santa","freeze Santa","blast Santa away"};
+    static readonly int[] giftOrder={1,11,7,4,8,12,5,9,0,10,13,6,2};
+    static readonly string[] giftHint={"让他失重飘起","卷他上天","把他弹个四脚朝天","","送他上天翻跟头","冻成冰再炸开","把他炸飞","让他躲避火山弹","把他吸进黑洞","让冰火左右夹击","看看谁踩扁了他","让星核爆发掀翻广场","礼盒变身重装战甲","把他变成一地小方块"};
+    static readonly string[] giftHelp={"make Santa float","whirl him away","watch Santa tumble","","launch Santa","freeze Santa","blast Santa away","dodge lava bombs","pull Santa in","freeze and scorch him","summon a giant Santa","unleash a starburst","suit Santa up","take Santa apart"};
     // A single open plaque. Its dividers taper to zero before the rounded rim.
     readonly Texture2D guide=Tex(800,192,(x,y)=>{
         float u=Abs(x-.5f)*800,v=Abs(y-.5f)*192;
@@ -308,12 +301,13 @@ sealed class Hud {
     }
     void Prompt(float cx,bool danger,bool saved,float fillRate,int activeCmd,int activeGift){
         var act=activeCmd>=0?WinterAct.Get(activeCmd):WinterAct.Acts[FloorToInt(clock/3.6f)%WinterAct.Acts.Length];
-        string msg=saved?(en?"Santa is safe!":"救援成功，圣诞老人已脱险"):danger?(en?"Chat “SAVE” to rescue Santa":"弹幕输入“救援”，让圣诞老人脱险"):en?"Chat “"+act.en+"” "+act.help:"弹幕输入“"+act.cn+"”，"+act.hint;
-        bool full=Award!=null&&Award.tier>1&&fillRate<.001f;
+        string msg=saved?(en?"Santa is safe!":"救援成功，圣诞老人已脱险"):danger?(en?"Gift in progress · Likes still count":"专属礼物展示中，点赞照常累计"):en?"Chat “"+act.en+"” "+act.help:"弹幕输入“"+act.cn+"”，"+act.hint;
+        bool full=Award!=null&&Award.tier>1;
         string count=(full?Applause.Group:RoundToInt(Applause.Group*fillRate))+"/"+Applause.Group;
         string likes=en?"5 likes · Gift   |   50 likes · Parade ("+count+")":"每人集5赞开礼盒  |  全场集50赞送礼物雨（"+count+"）";
         int k=activeGift>=0?activeGift:giftOrder[FloorToInt(clock/4.1f)%giftOrder.Length];
-        string gift=en?"Send “"+giftEN[k]+"” to "+giftHelp[k]:"送礼“"+gifts[k]+"”，"+giftHint[k];
+        if(Theme=="moon"){LunarGuidance(cx,activeCmd>=0?activeCmd:LunarCue.Suggest(clock,false),activeGift>=0?activeGift:LunarCue.Suggest(clock,true),saved,danger,fillRate,full,count);return;}
+        string gift=en?"Send “"+giftEN[k]+"” to "+giftHelp[k]:"送礼“"+gifts[k]+"”，"+(k==11&&Theme!="plaza"?"让星核爆发震撼全场":giftHint[k]);
         const float y=1700;
         Picture(guide,Box(cx,y,800,192),Color.white);
         Stamp(flare,cx-335,y-88,38,Tint(ivory,.8f));
@@ -346,32 +340,75 @@ sealed class Hud {
         GUI.color=Color.Lerp(alloy[k],Color.white,.42f);GUI.Label(rect,"TOP "+(k+1),rank);
         GUI.color=Color.white;GUI.matrix=old;
     }
+    Vector3 gripPoint;
+    float gripWeight,gripAngle,release,recoil;
+    public void Hang(Vector3 target,float weight,float angle,float after){
+        gripPoint=target;gripWeight=weight;
+        gripAngle=Clamp(DeltaAngle(0,angle*2)*.5f,-14,14)*weight;
+        // The sign springs above the hat while he vaults through its old
+        // position, then settles back to its rest height on the descent.
+        recoil=SmoothStep(0,1,after/.157f)*SmoothStep(1,0,(after-.32f)/.17f);
+        release=after>0&&after<.88f?Sin(after*18)*Exp(-4*after):0;
+    }
+    public readonly Vector3[] bubble=new Vector3[3];
     void Podium(float cx,float lift){
-        float gap=land?350:296;
+        float gap=(land?350:296)+72*Max(gripWeight,recoil);
         for(int k=2;k>=0;k--){
             float x=cx+(k==0?0:k==1?-gap:gap),y=k==0?140:171,d=k==0?202:168;
+            var saved=GUI.matrix;
+            bool lunar=Theme=="moon";
+            var force=lunar?LunarMotion(k):bubble[k]+PlaqueMotion(k);
+            if(Theme=="plaza"&&springAge>=0)force+=PlazaArc.Knock(springAge,k);
+            if(!lunar&&k==0&&(gripWeight>0||recoil>0))force*=1-Max(gripWeight,recoil);
+            if(force.sqrMagnitude>.001f){
+                var pivot=new Vector3(x,y,0);
+                GUI.matrix*=Matrix4x4.TRS(pivot+new Vector3(force.x,-force.y,0),Quaternion.Euler(0,0,force.z),Vector3.one)*Matrix4x4.Translate(-pivot);
+            }
+            if(!lunar&&k==0&&(gripWeight>0||release!=0)){
+                // Inverse of the podium's 80% scale about (cx,480).
+                // Rotate the medal, crown, nameplate and rank around the grip.
+                Vector3 anchor=new Vector3(cx,275,0);
+                var pos=new Vector3(cx+(gripPoint.x-.5f)*w/.8f,((1-gripPoint.y)*1920-96)/.8f,0);
+                var grip=Vector3.Lerp(anchor,pos,gripWeight);
+                grip.y-=28*release+249*recoil;
+                float size=1+.26f*gripWeight-.48f*recoil;
+                GUI.matrix*=Matrix4x4.TRS(grip,Quaternion.Euler(0,0,gripAngle+6*release),new Vector3(size,size,1))
+                    *Matrix4x4.Translate(-anchor);
+            }
+            if(lunar){LunarBoard(k,x,y,d,Color.white);GUI.matrix=saved;continue;}
             Color metal=alloy[k];
             var e=k<board.Count?board[k]:null;
-            Stamp(aura,x,y,d*2.35f,Tint(metal,.77f));
+            var enamel=PlaqueFinish(k,x,y,d);
+            Stamp(aura,x,y,d*2.35f,Tint(metal,.77f*enamel.r));
             Stamp(blank,x+3,y+8,d*.86f,navy);
             
             Texture tex=e==null?blank:e.image!=null?e.image:e.icon>=0?portraits[e.icon]:blank;
-            Stamp(tex,x,y,d*.68f,Color.white);Stamp(frames[k],x,y,d,Color.white);
+            Stamp(tex,x,y,d*.68f,Color.white);Stamp(frames[k],x,y,d,enamel);
             if(tex==blank)Text(e==null?"?":System.Globalization.StringInfo.GetNextTextElement(e.name),x,y,d*.42f,metal,d*.66f);
             Stamp(flare,x+d*.33f,y-d*.32f,67,ivory);
             float rx=x-(k==0?119:94),ry=y-(k==0?43:51);
             Picture(Enamel(k),Box(rx,ry+4,110,43),navy);
-            Picture(Enamel(k),Box(rx,ry,110,43),Color.white);
-            Rank(k,cx+.8f*(rx-cx),96+.8f*ry-lift);
+            Picture(Enamel(k),Box(rx,ry,110,43),enamel);
+            if(force.sqrMagnitude>.001f||k==0&&(gripWeight>0||release!=0))Text("TOP "+(k+1),rx,ry,27,metal,104,false);
+            else Rank(k,cx+.8f*(rx-cx),96+.8f*ry-lift);
             float py=k==0?238:259; Picture(Enamel(k),Box(x,py+6,263,74),navy);
-            Picture(Enamel(k),Box(x,py,263,74),Color.white);
+            Picture(Enamel(k),Box(x,py,263,74),enamel);
             Text(e==null?(en?"Join in":"等你上榜"):"@"+e.name,x,py-1,35,ivory,239,false);
+            if(k==0){
+                float q=Clamp01((clock-crownAt)*2.1f);
+                // The tilt is painted into the crown. Level its lower band
+                // around the contact point, inside the moving medal frame.
+                var anchor=new Vector3(cx+gap*crownFrom*(1-q),48+78*(1-q)-39*Sin(q*PI),0);
+                var beforeCrown=GUI.matrix;
+                GUI.matrix*=Matrix4x4.TRS(anchor,Quaternion.Euler(0,0,16.3f),Vector3.one);
+                Picture(jewel,Box(0,0,102,89),enamel);
+                GUI.matrix=beforeCrown;
+            }
+            PlaqueContact(k,x,y,d);
+            GUI.matrix=saved;
 
         }
-        float q=Clamp01((clock-crownAt)*2.1f);
-        Picture(jewel,Box(cx+gap*crownFrom*(1-q),58+78*(1-q)-39*Sin(q*PI),94,82),Color.white);
 
-        
     }
     public void CloseUp(string text,bool en,bool clean,bool side=false,bool hands=false){
         float k=Screen.height/1920f;
@@ -389,40 +426,106 @@ sealed class Hud {
         var point=new Vector2(mouse.x/unit,(Screen.height-mouse.y)/unit);
         for(int i=0;i<hits.Length;i++)if(hits[i].Contains(point))return i;return -1;
     }
+    sealed class Notice {
+        public Visitor source;public string words;public Texture2D portrait;public float until;public Visitor eventInfo;public int ahead;public string theme;public bool english;
+    }
+    readonly System.Collections.Generic.List<Notice> notices=new System.Collections.Generic.List<Notice>();
+    void RemoveNotice(int i){
+        if(notices[i].portrait!=null)Object.Destroy(notices[i].portrait);
+        notices.RemoveAt(i);
+    }
+    public void Dismiss(Visitor v){
+        for(int i=notices.Count-1;i>=0;i--)if(v==null||notices[i].source==v)RemoveNotice(i);
+    }
+    public void RewardStarted(Applause.Reward a){
+        for(int i=notices.Count-1;i>=0;i--){
+            var v=notices[i].source;
+            if(v.type!="like")continue;
+            if(v.team){if(a.tier==2)RemoveNotice(i);continue;}
+            if(a.tier==1)for(int k=0;k<a.Count;k++)if(v.name==a.At(k).name){RemoveNotice(i);break;}
+        }
+    }
+    const float NoticeDuration=3.35f;
+    string QueueLabel(Visitor v,int ahead){
+        bool gift=v.type=="gift";
+        string act=gift?(en?giftEN:gifts)[v.effect]:v.type=="like"?(v.team?(en?"50 likes":"全场助力"):(en?"5 likes":"五赞礼物")):(en?WinterAct.Get(v.effect).en:WinterAct.Get(v.effect).cn);
+        if(Theme=="moon"){
+            if(gift)act=LunarCue.Gift(v.effect,en);
+            else if(v.type=="like")act=v.team?(en?"Light up Earth":"点亮地球"):(en?"Moon gift":"月球礼盒");
+            else if(v.effect>=0)act=LunarCue.Chat(v.effect,en);
+        }
+        string status=ahead<=0?(en?"Up next":"即将播放"):(en?"Queued":"已排队");
+        string words=status+"  "+v.name+(en?"  ":"的")+act;
+        if(gift&&ahead>0)words+=en?"  ("+ahead+" ahead)":"  前面还有"+ahead+"份";
+        return words;
+    }
+    public void Waiting(Visitor v,float now,int ahead,Visitor owner=null){
+        if(v.type=="gift")return;
+        if(Theme=="plaza"&&v.type=="chat"&&owner!=null){
+            for(int i=notices.Count-1;i>=0;i--)
+                if(notices[i].source==owner&&notices[i].eventInfo.name==v.name)RemoveNotice(i);
+        }
+        if(notices.Count>=3)RemoveNotice(0);
+        var copy=new Visitor{avatar=v.avatar};
+        Stage.DecodePortrait(copy);
+        notices.Add(new Notice{source=owner??v,words=QueueLabel(v,ahead),portrait=copy.photo,eventInfo=v,ahead=ahead,theme=Theme,english=en,until=now+NoticeDuration});
+    }
+    void ShowWaiting(float cx){
+        for(int i=notices.Count-1;i>=0;i--)if(clock>=notices[i].until)RemoveNotice(i);
+        DrawQueue();
+        int row=0;
+        foreach(var note in notices){
+            if(note.theme!=Theme||note.english!=en){
+                note.words=QueueLabel(note.eventInfo,note.ahead);
+                note.theme=Theme;note.english=en;
+            }
+            float left=note.until-clock,f=Clamp01(left*4)*Clamp01((NoticeDuration-left)*10);
+            float y=(HasQueue?1443:1762)-80*(notices.Count-1-row++)+12*(1-f);
+            float width=Min(w*.92f,LabelWidth(note.words,37)+115);
+            Picture(backing,Box(cx,y,width,77),Tint(Color.white,Theme=="moon"?.63f*f:f));
+            int id=note.source.icon;
+            float x=cx-width*.5f+42;
+            Stamp(note.portrait!=null?note.portrait:id>=0&&id<portraits.Length?portraits[id]:topper,x,y,59,Tint(Color.white,f));
+            Text(note.words,cx+32,y,37,Tint(ivory,f),width-95);
+        }
+    }
     public void Show(float t,bool clean,bool eng,bool demo,int title,Visitor[] slots,float[] life,float assist,bool live,bool feed,bool muted,float fps,int paneActor,float podiumLift){
         en=eng;clock=t;
         unit=Screen.height/1920f; w=Screen.width/unit;land=w>1920;
         Matrix4x4 old=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(unit,unit,1));
         float cx=w*.5f;
         if(paneActor>=0){
-            foreach(var v in slots)if(v!=null&&v.type=="chat"&&v.effect==paneActor){
-                VisitorBadge(v,0);
-                break;
-            }
-            GUI.matrix=old;
-            return;
+            if(Wash>0)Picture(Texture2D.whiteTexture,new Rect(0,0,w,1920),Tint(ivory,Wash));
+            ShowWaiting(cx);GUI.matrix=old;return;
         }
-        if(podiumLift<1){
+        if(!Cinema&&podiumLift<1){
             GUIUtility.ScaleAroundPivot(new Vector2(.8f,.8f),new Vector2(cx,480));
             float shift=421*podiumLift;
             GUI.matrix*=Matrix4x4.Translate(Vector3.down*(shift/.8f));
             Podium(cx,shift);
         }
         GUI.matrix=Matrix4x4.Scale(new Vector3(unit,unit,1));
+
         float latest=t-4.6f;int activeCmd=-1,activeGift=-1;float sent=t-9;
+        int columns=0,column=0;
+        foreach(var item in slots)if(item!=null&&item.type!="like"&&(!Locked||item.type=="gift"))columns++;
         for(int i=0;i<3;i++)if(slots[i]!=null){
-            var v=slots[i];VisitorBadge(v,i);
+            var v=slots[i];VisitorBadge(v,i,column,columns);
+            if(v.type!="like"&&(!Locked||v.type=="gift"))column++;
             if(v.type=="gift"&&v.effect!=3&&v.start>=sent){sent=v.start;activeGift=v.effect;}
-            if(v.type=="chat"&&v.start>=latest&&v.effect>=0&&t-v.start<=WinterAct.Get(v.effect).length){
+            if(v.type=="chat"&&v.start>=latest&&v.effect>=0&&t-v.start<=(Theme=="moon"?v.ShowFor:WinterAct.Get(v.effect).length)){
                 activeCmd=v.effect;latest=v.start;
             }
         }
         
         Thanks(cx);
-        bool trouble=life[0]+life[1]+life[2]+life[4]+life[5]+life[6]>.01f;
+        bool trouble=Theme=="moon"&&Locked;
+        for(int i=0;i<life.Length;i++)if(i!=3&&life[i]>.01f)trouble=true;
 
-        if(!clean)Prompt(cx,trouble,life[3]>.01f,assist,activeCmd,activeGift);
-        GUI.matrix=old;
+        bool tree=Award?.supporters?.Length>0&&Age>=Applause.Gala-TreeSpan;
+        if(!Cinema&&!clean&&!tree&&activeCmd!=31&&notices.Count==0&&!HasQueue)Prompt(cx,trouble,life[3]>.01f,assist,activeCmd,activeGift);
+        if(Wash>0)Picture(Texture2D.whiteTexture,new Rect(0,0,w,1920),Tint(ivory,Wash));
+        ShowWaiting(cx);GUI.matrix=old;
     }
 }
 }

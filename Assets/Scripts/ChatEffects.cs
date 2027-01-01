@@ -63,25 +63,28 @@ sealed partial class Plaza {
         arcFlash.localPosition=Vector3.forward*.175f;
 
         m=new NoelCraft();
-        var frost=new Color(.83f,.946f,1,0);
-        m.Patch(64,36,frost,(u,v)=>{
+        // One continuous, compacted surface with broad palm dents and crumbly
+        // edges. Sample the unit sphere so the seam and both poles coincide.
+        m.Patch(164,94,Color.white,(u,v)=>{
             var n=RadFx(2*PI*u)*Sin(v*PI)-Vector3.up*Cos(v*PI);
-            return n*(.358f+.016f*Sin(n.x*29+n.y*15)*Cos(n.z*22)+.009f*Cos(76*n.y+23*n.x));
+            float Noise(float f)=>PerlinNoise((n.x+.53f*n.y)*f+52,(n.z-.72f*n.y)*f+38)-.5f;
+            float dens=.351f+.067f*Noise(2.34f)+.033f*Noise(6.21f)+.018f*Noise(14)+.012f*Noise(33);
+            dens-=.012f*Max(0,Sin(14*n.z+2*n.x))*Max(0,n.y);
+            return Vector3.Scale(n,P(1,.956f,1.03f))*dens;
         });
-        for(int i=0;i<166;i++){
-            float y=(i+.5f)/83f-1,r=.012f+.024f*SeedFx(i);
-            var p=(RadFx(i*2.4f)*Sqrt(1-y*y)+Vector3.up*y)*(.331f+.019f*SeedFx(290+i));
-            Scoop(m,i%3==0?Tint(Color.white,0):frost,p,r*(.94f+.52f*SeedFx(i+18)),r,r*.94f);
-        }
-        snowShot=Show("Compressed snow",m.Finish("Ice crystals"),SurfacePaint(Color.white,2));
+        var powderSnow=Matter(0);
+        powderSnow.SetFloat("_Packed",1);
+        snowShot=Show("Hand-packed snow",m.Finish("Snow crust"),powderSnow);
         BuildMagnet();glass=Mat("Breakaway",Color.white);
         window=Show("Shattered lens",LensPanes(),glass,cam.transform);
         window.localPosition=Vector3.forward*.31f;
-        secondGlass=new Material(glass);
-        secondPane=Show("Second fracture",LensPanes(13283),secondGlass,cam.transform);
-        secondPane.gameObject.layer=snowShot.gameObject.layer=8;
-        secondPane.gameObject.SetActive(false);
-
+        for(int i=0;i<cracks.Length;i++){
+            panes[i]=new Material(glass);
+            cracks[i]=Show("Impact "+i,LensPanes(13283+i*713),panes[i],cam.transform);
+            cracks[i].gameObject.layer=8;
+            cracks[i].gameObject.SetActive(false);
+        }
+        snowShot.gameObject.layer=8;
         m=new NoelCraft();
         var pastry=new Color(.776f,.351f,.096f,0);
         var baked=new Color(.968f,.572f,.201f,0);
@@ -230,7 +233,8 @@ sealed partial class Plaza {
     }
     void ResetLens(){
         curtain.gameObject.SetActive(false);
-        secondPane.gameObject.SetActive(false);cam.cullingMask=~0;backdrop.SetFloat("_GlassOnly",0);
+        foreach(var tr in cracks)tr.gameObject.SetActive(false);
+        cam.cullingMask=~0;backdrop.SetFloat("_GlassOnly",0);
         Shader.SetGlobalVector("_BellPlane",Vector4.zero);Shader.SetGlobalFloat("_CreamAge",0);Shader.SetGlobalFloat("_DeepPit",0);
     }
     void ClearPranks(){
@@ -247,12 +251,25 @@ sealed partial class Plaza {
     }
     // Give props and Santa the upper strip only while their arc crosses it.
     public float PodiumLift(float now){
-        if(winterId==34)return GateAt(now-winterStart,0,.18f,3.24f,3.54f);
-        if(prankTimes[0]>=0)return GateAt(WinterAct.Get(7).Local(now-prankTimes[0]),.09f,.23f,.77f,.91f);
-        if(prankTimes[5]>=0)return GateAt(WinterAct.Get(12).Local(now-prankTimes[5]),.32f,.49f,.889f,1.016f);
-        return 0;
+        float amount=0;
+        // Use the motion clock so the board returns as soon as the overhead
+        // prop clears. Lightning now conducts through the metal frames.
+        float Cue(int id,float start,float from,float inAt,float outAt,float until){
+            if(start<0)return 0;
+            return GateAt(WinterAct.Get(id).Local(now-start),from,inAt,outAt,until);
+        }
+        // Only a full-frame cut or a solid prop crossing the badges clears the board.
+        amount=Max(amount,Cue(13,prankTimes[6],0,.104f,1.59f,1.79f));
+        return Max(amount,Cue(42,prankTimes[12],0,.21f,2.62f,2.79f));
     }
-    public int PaneActor=>prankTimes[12]>=0?42:prankTimes[1]>=0?8:-1;
+    public int PaneActor{
+        get{
+            if(prankTimes[12]>=0&&WinterAct.Get(42).Local(time-prankTimes[12])>=1.5f)return 42;
+            if(prankTimes[1]>=0&&time-prankTimes[1]>=WinterAct.SnowHit(0))return 8;
+            return -1;
+        }
+    }
+    public bool TurningToSnowballs=>prankTimes[1]>=0;
     public void Prank(float t,int kind){
         if(kind>=37&&kind<=42){prankTimes[kind-30]=t;ResetAntic(kind);return;}
         if(kind<7||kind>13)return;
@@ -262,6 +279,20 @@ sealed partial class Plaza {
         if(kind==13)rang=false;
     }
     void PrankFrame(float t,Nicholas santa){ResetLens();
+        float shatter=t-startFx[1]-1.37f;
+        if(shatter>0&&shatter<3.91f)for(int i=0;i<IceHits;i++){
+            float a=shatter-IceContact(i);
+            Fracture(i,contactUV[i],a,i==1?1.16f:.91f,EaseFx(3.91f,3.08f,shatter),
+                .07f+.21f*StepAt(a,0,.13f)+.16f*StepAt(shatter,IceContact(1),IceContact(1)+.19f));
+            if(a<0||a>.51f)continue;
+            var uv=contactUV[i];
+            for(int j=0;j<40;j++){
+                var dir=CircleXY(j*2.4f);
+                var off=dir*(.005f+a*(.13f+.57f*SeedFx(i*47+j)))-Vector3.up*a*a*.88f;
+                var p=cam.ViewportToWorldPoint(P(uv.x+off.x/cam.aspect,uv.y+off.y,.54f));
+                sparks.Dot(p,.009f+.012f*SeedFx(j),Tint(Color.white,1-a/.51f));
+            }
+        }
         for(int i=0;i<prankTimes.Length;i++){
             float age=t-prankTimes[i];
             if(age<0||prankTimes[i]<0)continue;
@@ -270,11 +301,8 @@ sealed partial class Plaza {
             age=clock.Local(elapsed);
             switch(i){
                 case 0:Catapult(age,santa);break;
-                case 1:SnowLens(age);
-                    LensImpact(elapsed-clock.At(.4f),clock.length-clock.At(.4f),false);
-                    if(age>=.76f&&elapsed<clock.length)SecondFracture(elapsed-clock.At(.76f),clock.length-elapsed);
-                    break;
-                case 12:AnticFrame(i,age,santa);LensImpact(elapsed-clock.At(1.5f),clock.At(2.62f)-clock.At(1.5f),true);break;
+                case 1:if(Theme!="moon")SnowLens(age);break;
+                case 12:AnticFrame(i,age,santa);LensImpact(elapsed-clock.At(1.5f),clock.At(2.62f)-clock.At(1.5f));break;
                 case 2:break; // SLIP is handled by the ice and reindeer scene.
                 case 3:Custard(age,santa);break;
                 case 4:Voltage(age,santa);break;
@@ -344,6 +372,22 @@ sealed partial class Plaza {
         mesh.SetVertices(v);mesh.SetColors(ink);mesh.SetTriangles(triangles,0);
         return mesh;
     }
+    // A low powder front runs off the actual contact point. The denser
+    // fragments leave the plume, follow short arcs, then hit the paving.
+    void SurfaceSpray(Vector3 origin,float age,float strength){
+        if(Theme!="plaza"||age<0||age>.56f)return;
+        origin.y=.036f;
+        for(int j=0;j<62;j++){
+            float t=age-.033f*SeedFx(242+j);
+            if(t<0)continue;
+            float speed=strength*(.49f+SeedFx(195+j));
+            var centre=origin+RadFx(2.39996f*j)*(.09f+speed*(1-Exp(-5.3f*t)));
+            var tint=Tint(new Color(.86f,.91f,1),Clamp01((.56f-age)*2.8f));
+            if(j%3==0)haze.Dot(centre+Vector3.up*t*.42f,.34f+.38f*t+.13f*speed,Tint(tint,.23f*tint.a));
+            centre.y+=t*(1.25f+2.1f*speed-9.65f*t);
+            if(centre.y>0)sparks.Dot(centre,.045f*strength,tint);
+        }
+    }
     void Catapult(float t,Nicholas santa){
         float s=t-.16f;
         if(!stoneSet){
@@ -364,6 +408,7 @@ sealed partial class Plaza {
         // is already retracted and the stone stays cracked until he gets up.
         var landing=new Vector3(-.47f,.007f,-.074f);
         float impact=t-.83f;
+        SurfaceSpray(landing,impact,1.19f);
         bool broken=impact>=0&&t<1.49f;
         if(broken&&!landingSeams.gameObject.activeSelf)GroundHit(landing,.92f);
         landingSeams.gameObject.SetActive(broken);
@@ -400,41 +445,58 @@ sealed partial class Plaza {
         }
     }
     void SnowLens(float t){
-        bool second=t>=.503f;
-        float s=t-(second?.76f:.4f);
-        snowShot.gameObject.SetActive(s<0);
-        float x=second?.338f:.579f,y=second?.523f:.606f;
-        powder.gameObject.SetActive(s>=0&&s<.42f);
-        if(s<0){
-            float u=1+s/(second?.257f:.4f);
-            var p=Vector3.Lerp(new Vector3(second?2.53f:-1.96f,second?2.29f:3.32f,6.5f),cam.ViewportToWorldPoint(new Vector3(x,y,.526f)),u);
-            p.y-=.055f*Sin(u*PI);
-            p.x+=(second?-.52f:.854f)*Sin(u*PI);
-            snowShot.SetPositionAndRotation(p,Quaternion.Euler(584*u,-234*u,0));
-            for(int i=0;i<80;i++){
-                float q=Repeat(SeedFx(i)+t*3,1);
-                var at=p+CircleXY(i*2.4f)*(.344f+q*.19f)+new Vector3(-.32f,.27f,2.13f)*q;
-                sparks.Dot(at,.079f,Tint(Color.white,.86f*(1-q)));
+        // Same isolated glass stage as the close-up, for the entire volley.
+        GlassStage();
+        snowShot.gameObject.SetActive(false);powder.gameObject.SetActive(false);
+        float fade=EaseFx(4.2f,3.81f,t);
+        for(int i=0;i<5;i++){
+            var uv=contactUV[i];
+            float s=t-WinterAct.SnowHit(i);
+            if(s<-.486f)continue;
+            if(s<0){
+                float u=1+s/.486f,side=i%2==0?1:-1;
+                // The volley crosses the body plane about .23s before the pane.
+                // Throw from alternating shoulders. #3 skips once under both boots.
+                float h=i==0?1.81f:i==1?.99f:i==2?1.21f:i==3?1.89f:2.28f;
+                float lane=i==2?.82f:i==4?1.11f:1.58f;
+                Vector3 src=P(side*lane,h,5.46f);
+                Vector3 dst=cam.ViewportToWorldPoint(P(uv.x,uv.y,.94f));
+                var p=Vector3.Lerp(src,dst,u)+P(-side*.121f,.79f,0)*(u*(1-u));
+                if(i==2){
+                    float v=u<.517f?u/.517f:(u-.517f)/.483f;
+                    p.y=(u<.517f?Lerp(h,.338f,v):Lerp(.338f,dst.y,v))+.29f*v*(1-v);
+                }
+                snowShot.gameObject.SetActive(true);
+                snowShot.SetPositionAndRotation(p,Quaternion.Euler(341*u+i*37,-214*u,57*i));
+                snowShot.localScale=Vector3.one*(.90f+.032f*i);
+                for(int j=0;j<65;j++){
+                    float q=Repeat(SeedFx(j)+t*3,1);
+                    var at=p+CircleXY(j*2.4f)*(.298f+q*.16f)+P(.27f*side,.17f,1.96f)*q;
+                    sparks.Dot(at,.069f,Tint(Color.white,.86f*(1-q)));
+                }
+                continue;
             }
-            return;
+            float extent=(i==4?.29f:.115f)*StepAt(s,0,.094f);
+            for(int k=i+1;k<5;k++)extent+=.069f*StepAt(t,WinterAct.SnowHit(k),WinterAct.SnowHit(k)+.126f);
+            Fracture(i,uv,s,i==4?1.23f:.83f+.059f*i,fade*(i==4?1:.82f),extent);
+            if(s>.45f)continue;
+            powder.gameObject.SetActive(true);FitGlass(powder);
+            snowDust.SetVector("_FacePrint",new Vector4(uv.x,uv.y,0,0));
+            snowDust.SetFloat("_SheetAspect",cam.aspect);
+            snowDust.SetFloat("_FogAge",s);
+            snowDust.SetColor("_Tint",Tint(Color.white,.79f*EaseFx(.45f,.042f,s)));
+            for(int j=0;j<95;j++){
+                var offset=CircleXY(2.4f*j)*(.012f+s*(.13f+.61f*SeedFx(j)))-Vector3.up*s*s*.92f;
+                var point=cam.ViewportToWorldPoint(P(uv.x+offset.x/cam.aspect,uv.y+offset.y,.48f));
+                snowLace.Dot(point,.011f+.018f*SeedFx(j+55),Tint(Color.white,1-s/.45f),j+s*6);
+            }
         }
-        if(s>=.42f)return;
-        
-        
-        
-        float fade=second?SmoothStep(1,0,(s-.16f)/.25f):SmoothStep(1,0,(s-.035f)/.068f);
-        FitGlass(powder);
-        snowDust.SetVector("_FacePrint",new Vector4(x,y,0,0));
-        snowDust.SetFloat("_SheetAspect",cam.aspect);
-        snowDust.SetFloat("_FogAge",s);
-        snowDust.SetColor("_Tint",Tint(Color.white,fade));
-        
     }
     void Custard(float t,Nicholas santa){
         float s=t-.30f;
         Shader.SetGlobalFloat("_CreamAge",Max(0,s));
         var face=santa.Face+santa.FaceRot*new Vector3(0,.004f,-.072f);
-        pie.gameObject.SetActive(s<0);crust.gameObject.SetActive(s<.899f);
+        pie.gameObject.SetActive(s<0);crust.gameObject.SetActive(s<.302f);
         cream.gameObject.SetActive(s>=0&&s<.91f);
         if(s<0){
             float u=t/.3f;
@@ -445,10 +507,18 @@ sealed partial class Plaza {
             crust.localScale=pie.localScale;
         }else{
             if(!splatted){whipPoint=face;splatted=true;}
-            var crumb=whipPoint+new Vector3(s*1.39f,s*(1.1f-7.08f*s),-.15f-.93f*s);
+            if(Theme=="plaza"&&s<.28f)for(int j=0;j<42;j++){
+                float r=SeedFx(j+100);
+                var d=CircleXY(2.4f*j);
+                var drip=whipPoint+d*(.17f+s*(.81f+2*r))+P(0,-5*s*s,-.09f-.73f*s);
+                sparks.Dot(drip,.107f*EaseFx(.28f,.09f,s),Tint(new Color(1,.93f,.78f),.89f));
+            }
+            // The action clock stretches the wipe. Eject the empty plate
+            // immediately so the cream stays visible on his face.
+            var crumb=whipPoint+new Vector3(s*3.96f,s*(-.71f-15.4f*s),-.15f-1.12f*s);
             crumb.y=Max(.154f,crumb.y);
-            crust.SetPositionAndRotation(crumb,Quaternion.Euler(89-477*s,33*s,152*s));
-            crust.localScale=Vector3.one*EaseFx(.898f,.613f,s);
+            crust.SetPositionAndRotation(crumb,Quaternion.Euler(89-826*s,125*s,236*s));
+            crust.localScale=Vector3.one*(1.19f*EaseFx(.302f,.218f,s));
             cream.SetPositionAndRotation(face+santa.FaceRot*Vector3.down*(s*s*.135f+.047f*SmoothStep(0,1,(s-.1f)/.26f)),santa.FaceRot);
             float scale=SmoothStep(1,0,(s-.64f)/.27f);
             float wipe=SmoothStep(1.24f,.81f,(s-.35f)/.24f);
@@ -498,27 +568,27 @@ sealed partial class Plaza {
         }
     }
     void ArcSegment(Vector3 a,Vector3 b,float width,float fade){
-        lines.Line(a,b,width*3.8f,Tint(new Color(.177f,.139f,1),fade*.69f));
-        lines.Line(a,b,width*1.94f,Tint(new Color(.157f,.684f,1),fade*.93f));
+        lines.Line(a,b,width*4.5f,Tint(new Color(.23f,.34f,.76f),fade*.26f));
+        lines.Line(a,b,width*1.87f,Tint(new Color(.59f,.76f,1),fade*.65f));
         lines.Line(a,b,width,Tint(Color.white,fade));
         sparks.Dot(b,width*1.34f,Tint(Color.white,fade));
     }
     void Voltage(float t,Nicholas santa){
-        bool second=t>.594f;
-        float strike=second?.765f:.177f;
-        float s=t-strike;
-        var tip=santa.Face+new Vector3(0,.283f,-.064f);
+        float strike=WinterAct.ZapContact(t),s=t-strike;
+        bool second=strike==WinterAct.ZapSecond,final=strike==WinterAct.ZapLast;
+        var tip=santa.HatTop+santa.FaceRot*P(0,-.062f,-.09f);
         float flash=Exp(-27*Abs(s))+.24f*Exp(-39*Abs(s-.132f));
         arcFlash.gameObject.SetActive(flash>.009f);
         FitGlass(arcFlash);
-        flashMat.SetColor("_Tint",new Color(.65f,.816f,1,.43f*flash));
-        if(s>=0&&s<.517f)for(int j=0;j<8;j++){
-            float phaseJ=j*PI*.25f;
+        flashMat.SetColor("_Tint",new Color(.79f,.86f,1,.31f*flash));
+        int rays=final?12:8;
+        if(s>=0&&s<.517f)for(int j=0;j<rays;j++){
+            float phaseJ=j*2*PI/rays;
             var at=santa.center+RadFx(phaseJ)*.246f+Vector3.up*.21f;
             for(int k=1;k<=12;k++){
                 int key=j*161+k+FloorToInt(s*18)*71;
                 float v=k/12f;
-                var end=santa.center+RadFx(phaseJ+.35f*(SeedFx(key)-.5f))*(.246f+v*(.49f+.43f*SeedFx(key+7)));
+                var end=santa.center+RadFx(phaseJ+.35f*(SeedFx(key)-.5f))*(.246f+v*(.49f+.43f*SeedFx(key+7))*(final?1.48f:1));
                 end.y=Lerp(santa.center.y+.21f,.022f,v)+.169f*Sin(v*PI)*(SeedFx(key+42)-.5f);
                 ArcSegment(at,end,.022f+flash*.037f,EaseFx(.517f,.246f,s)*(.5f+.49f*SeedFx(j+13)));
                 at=end;
@@ -530,20 +600,35 @@ sealed partial class Plaza {
             // another path from the same point on the cap.
             int phase=FloorToInt(Max(0,s)*12);
             float fade=s<0?.85f:SmoothStep(1,0,(s-.13f)/.255f);
-            var top=tip+new Vector3((second?1:-1)*(1.27f+.33f*SeedFx(phase)),3.86f,.31f);
+            var top=tip+new Vector3(final?0:(second?1:-1)*(1.27f+.33f*SeedFx(phase)),3.86f,.31f);
             var p=top;
-            float progress=Clamp01(1+s/.17f);
+            float progress=Clamp01(1+s/(final?.153f:.17f));
+            if(final){
+                // A wide pair of leaders closes onto a single trunk at
+                // the crown, with a separate branch on each side.
+                for(int side=-1;side<=1;side+=2){
+                    var from=top+P(side*2,0,0);
+                    for(int j=1;j<=16;j++){
+                        float u=Min(progress,j/16f);
+                        var next=Vector3.Lerp(top+P(side*2,0,0),tip,u);
+                        next.x+=Sin(u*PI)*(.38f*Sin(j*2.43f+phase)+.26f*Signed(j+41*phase));
+                        ArcSegment(from,next,.034f+.022f*u,fade);
+                        from=next;
+                        if(u>=progress)break;
+                    }
+                }
+            }
             for(int j=1;j<=22;j++){
                 float u=Min(progress,j/22f);
                 var b=Vector3.Lerp(top,tip,u);
                 b.x+=(.56f*Sin(u*12+phase)+.48f*(SeedFx(61*phase+j)-.5f))*Sin(u*PI);
-                ArcSegment(p,b,(second?.096f:.066f)*(1.06f-.42f*u),fade);
+                ArcSegment(p,b,(final?.083f:second?.057f:.041f)*(1.16f-.51f*u)*(.82f+.32f*SeedFx(j+72)),fade);
                 if(j%4==0){
                     var branch=b;
                     for(int k=0;k<7;k++){
                         var fork=branch+new Vector3((j%8==0?1:-1)*(.045f+.123f*SeedFx(phase+j*57+k)),
                             .073f-.251f*SeedFx(214+j*17+k),.016f);
-                        ArcSegment(branch,fork,.027f*(1-k*.11f),fade);branch=fork;
+                        ArcSegment(branch,fork,.019f*(1-k*.139f),fade*(1-.082f*k));branch=fork;
                     }
                 }
                 p=b;
@@ -567,14 +652,25 @@ sealed partial class Plaza {
             }
             stars.Dot(p,.22f,Tint(Ice,power),s*5);
         }
-        for(int i=0;i<57;i++){
+        if(final){
+            // Warm cinders escape the cap and turn to a thin soot trail.
+            float lift=StepAt(t,WinterAct.ZapLand-.063f,WinterAct.ZapLand+.019f);
+            float trail=lift*(1-StepAt(t,1.748f,1.936f));
+            for(int i=0;i<16&&trail>0;i++){
+                float u=Repeat(3.42f*s+i*.0625f,1);
+                var p=tip+P(.097f*Sin(11*u+2*t)+.29f*u*u,.065f+1.02f*u,-.034f);
+                haze.Dot(p,.18f+.48f*u,Tint(new Color(.29f,.31f,.37f),trail*.32f*(1-u)));
+                if((i&3)==0)sparks.Dot(p,.049f,Tint(new Color(1,.49f,.11f),trail*(1-u)));
+            }
+        }
+        for(int i=0;i<(final?82:57);i++){
             float a=i*2.4f;
             var p=tip+CircleXY(a)*(s*(1.6f+3*SeedFx(i)))-Vector3.up*(3.81f*s*s);
-            if(p.y>.03f)lines.Line(p,p-CircleXY(a)*.13f,.023f,Tint(i%2==0?Ice:Amber,power));
+            if(p.y>.03f)lines.Line(p,p-CircleXY(a)*.13f,.023f,Tint(i%2==0?Color.white:new Color(.63f,.79f,1),power));
         }
     }
     void Blizzard(float t,Nicholas santa){
-        DriftAcross(t,true);
+
         float wind=SmoothStep(0,1,t/.122f)*SmoothStep(1,0,(t-.735f)/.184f);
 
         for(int j=0;j<tumblers.Length;j++){
@@ -594,8 +690,8 @@ sealed partial class Plaza {
             var p=new Vector3((u-.5f)*5.19f,.017f+lift*(1+.37f*Sin(13*u+7*q)),
                 -.91f+1.98f*q+.26f*Cos(17*u+q*6));
             float fade=wind*curl;
-            sparks.Dot(p,.034f+.065f*q,Tint(Color.white,.58f*fade));
-            if(j%3==0)haze.Dot(p,.45f+.51f*q,Tint(new Color(.56f,.77f,1),.119f*fade),.36f*Sin(11*u),.47f);
+            sparks.Dot(p,.034f+.065f*q,Tint(Color.white,.68f*fade));
+            if(j%3==0)haze.Dot(p,.45f+.51f*q,Tint(new Color(.56f,.77f,1),.168f*fade),.36f*Sin(11*u),.47f);
         }
         float span=Max(2.06f,3.1f*cam.aspect+.85f);
         for(int i=0;i<392;i++){
@@ -644,6 +740,10 @@ sealed partial class Plaza {
             for(int side=-1;side<=1;side+=2)for(int j=0;j<19;j++){
                 float a=-.61f+j*.063f+(side<0?PI:0);
                 float r=.38f+2.77f*u;
+                if(Theme=="plaza"&&j%3==0&&u<.26f){
+                    var pos=ringPoint+CircleXY(a)*(.47f+3.31f*u);
+                    stars.Dot(pos,.18f,Tint(Amber,(1-u/.26f)*(.42f+.11f*i)),a+t*9);
+                }
                 lines.Line(ringPoint+CircleXY(a)*r,ringPoint+CircleXY(a+.063f)*r,
                     .047f,Tint(Amber,(1-u/.41f)*Sin(PI*j/19f)));
             }

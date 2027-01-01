@@ -12,7 +12,7 @@ Shader "North/WinterMatter" {
  #include "UnityCG.cginc"
  sampler2D _MainTex;
  float4 _Tint;
- float _Phase;
+ float _Phase,_Packed;
  struct V {float4 pos:SV_POSITION;float3 w:TEXCOORD0;float3 n:TEXCOORD1;float3 p:TEXCOORD2;float4 col:COLOR;};
  V vert(appdata_full i){
     V o;o.pos=UnityObjectToClipPos(i.vertex);o.n=UnityObjectToWorldNormal(i.normal);
@@ -42,6 +42,13 @@ Shader "North/WinterMatter" {
         c+=float3(.59,.84,1)*(.26*fresnel+.062*pow(gloss,8.)+.41*flake);
         c+=warm*(fill*.094+.043*pow(fill,5.));
         c*=.975+.143*noise.r+.083*detail.g+.074*detail.r;
+        if(_Packed>.5){
+            float3 grain=tex2D(_MainTex,uv*19.).rgb-.51;
+            float glints=smoothstep(.24,.36,grain.g)*smoothstep(.17,.27,detail.r);
+            float powder=saturate(.54+.35*diff+.21*noise.x+.11*detail.g+.13*grain.g);
+            c=lerp(float3(.28,.44,.62),float3(1.,.99,.96),powder);
+            c+=float3(.62,.83,1.)*(.18*fresnel+.46*glints+.08*grain.r);
+        }
     }else if(_Phase<1.5){
         // Compacted hail has milky layers and small clear wet facets.
         // Keep the tint close to real snowy white with a cold refracted rim.
@@ -56,9 +63,15 @@ Shader "North/WinterMatter" {
     }else if(_Phase<2.5){
         c=albedo*(.26+.76*diff+.31*fill+.37*noise.g+.29*detail.r)+.26*fresnel;
     }else{
-        c=albedo*lerp(float3(.54,.296,.095),float3(1.12,1.047,.969),diff);
+        c=albedo*lerp(float3(.61,.438,.204),float3(1.13,1.085,1.017),diff);
         c+=warm*(.12*fresnel+.18*fill+.065*pow(gloss,9.));
-        c*=1.+noise.g*.135+detail.b*.061;
+        float shade=saturate(.53+.37*n.y+.22*diff);
+        c*=lerp(float3(.65,.48,.32),float3(1.07,1.03,1.),shade);
+        float3 crumb=tex2D(_MainTex,uv*14.+.2*detail.xy).rgb;
+        float pits=smoothstep(.59,.82,crumb.g+.27*detail.r);
+        c*=1.+noise.g*.20+detail.b*.136;
+        c*=1.-pits*float3(.11,.17,.29);
+        c+=float3(.11,.09,.056)*smoothstep(.22,.42,detail.r)*shade;
     }
     c*=lerp(.59,1.,smoothstep(-.04,.14,i.w.y));
     return half4(c,1);

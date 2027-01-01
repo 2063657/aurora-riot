@@ -9,7 +9,7 @@ Shader "North/ImpactSlab" {
  #include "UnityCG.cginc"
  sampler2D _MainTex;
  float4 _Tint;
- float _Heat,_Elapsed,_Heavy;
+ float _Heat,_Elapsed,_Heavy,_Molten;
  struct V {float4 pos:SV_POSITION;float4 col:COLOR;float2 uv:TEXCOORD0;float2 xz:TEXCOORD1;float depth:TEXCOORD2;};
  V vert(appdata_full v){
     if(v.texcoord.y>0){
@@ -49,6 +49,12 @@ Shader "North/ImpactSlab" {
     float3 edge=bright*clear*(ledge*(.26+.48*frost)+fissure*(.32+1.48*frost));
     float3 rise=bright*(.12+.34*press)*chip*_Heat;
     float3 col=base+i.uv.x*heat*_Heat*.79+rise+edge*_Heavy;
+    if(_Molten>.5){
+        float vein=1.-smoothstep(.008,.038,abs(grit.x+.34*grit.y+.03*sin(5.*_Elapsed+16.*radial)));
+        float bed=(1.-smoothstep(.39,.62,radial))*vein;
+        float melt=_Heat*(1.6*fissure+.71*ledge+bed+.12+.25*grit.g);
+        col=base*.73+float3(1.41,.213,.012)*melt+float3(.69,.42,.039)*melt*melt;
+    }
     coverage=lerp(coverage,saturate(.91+fissure)*(1.-smoothstep(1.48,2.3,radial)),_Heavy*clear);
     return half4(col,i.col.a*_Tint.a*fade*coverage);
  }

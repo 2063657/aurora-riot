@@ -12,7 +12,7 @@ Shader "North/ShatterGlass" {
  float _Fracture,_Break;
  struct V {float4 pos:SV_POSITION;float3 world:TEXCOORD1;float3 normal:TEXCOORD2;float key:TEXCOORD3;};
  V vert(appdata_full v){
-    V o; o.pos=UnityObjectToClipPos(v.vertex);o.world=v.vertex.xyz;o.normal=v.normal;o.key=v.color.a;return o;
+    V o; o.pos=UnityObjectToClipPos(v.vertex);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.normal=UnityObjectToWorldNormal(v.normal);o.key=v.color.a;return o;
  }
  // Warped fracture cells run across neighbouring triangles, independent of mesh seams.
  float fissures(float2 uv){
@@ -49,7 +49,7 @@ Shader "North/ShatterGlass" {
     float3 base=lerp(float3(.045,.28,.48),float3(.45,.79,.91),saturate(.38+.45*n.y+.27*edge+noise.r*.92));
     float alpha=.19+.49*edge+.19*frost+.75*bright+_Break*.24;
     alpha*=lerp(1.,_Break*.59,inside);
-    alpha*=smoothstep(-1.35,-.67,i.world.z+i.world.y);
+    alpha*=lerp(smoothstep(-1.35,-.67,i.world.z+i.world.y),.84,_Break);
     return half4((base+bright*float3(.87,.97,1.))*_Tint.rgb,_Tint.a*saturate(alpha));
  }
  ENDCG

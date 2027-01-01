@@ -21,16 +21,40 @@ namespace Northlight {
 [Serializable] public class Visitor {
     public string type,name,avatar,message,spell;
     public int count=1,icon=-1;
-    [NonSerialized] public int effect;
+    [NonSerialized] public int effect,series,tier;
+    [NonSerialized] public bool launched,echo,steadyTag;
+    [NonSerialized] public Visitor[] credits;
+    public Visitor SingleGift(){
+        var next=(Visitor)MemberwiseClone();next.count=1;next.photo=null;return next;
+    }
     [NonSerialized] public float start; [NonSerialized] public bool combo,team; [NonSerialized] public int personal;
     [NonSerialized] public Texture2D photo;
-    public float ShowFor=>type=="gift"?Stage.EffectTime(effect):combo?2.35f:type=="chat"&&effect>=0?Mathf.Max(2.08f,WinterAct.Get(effect).length):2.08f;
+    [NonSerialized] public float lunarDuration,relayDuration;
+    public float ShowFor=>relayDuration>0?relayDuration:lunarDuration>0?lunarDuration:type=="gift"?Stage.EffectTime(effect):combo?2.35f:type=="chat"&&effect>=0?Mathf.Max(2.08f,WinterAct.Get(effect).length):2.08f;
     public bool Map() {
         if(type!="gift"&&type!="like"&&type!="chat")return false;
         name=Trim(name,14).TrimStart('@');
         message=Trim(message,15);
         if(type=="like")effect=3;
-        else if(type=="gift")effect=spell=="spring"?2:spell=="storm"?1:spell=="rocket"?4:spell=="ice"?5:spell=="bauble"||spell=="meteor"?6:spell=="save"?3:0;
+        else if(type=="gift"){
+            switch(spell){
+            case "fly":effect=0;break;
+            case "storm":effect=1;break;
+            case "spring":effect=2;break;
+            case "save":effect=3;break;
+            case "rocket":effect=4;break;
+            case "ice":effect=5;break;
+            case "bauble":case "meteor":effect=6;break;
+            case "volcano":effect=7;break;
+            case "void":effect=8;break;
+            case "duel":effect=9;break;
+            case "giant":effect=10;break;
+            case "pulse":effect=11;break;
+            case "armor":effect=12;break;
+            case "blocks":effect=13;break;
+            default:return false;
+            }
+        }
         else effect=WinterAct.Map(message);
         return true;
     }

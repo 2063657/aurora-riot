@@ -7,7 +7,10 @@ namespace Northlight {
 sealed partial class Nicholas {
     readonly Transform root;
     readonly SkinnedMeshRenderer skin;
+    public Renderer ShadowCaster=>skin;
     readonly Material suit;
+    bool workshop;
+    public void Dress(){workshop=!workshop;suit.SetFloat("_Workshop",workshop?1:0);}
     static readonly int stainId=Shader.PropertyToID("_Stain");
     static readonly int headId=Shader.PropertyToID("_BrowXYZ");
     readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>();
@@ -17,6 +20,9 @@ sealed partial class Nicholas {
     readonly float[] weights=new float[41];
     readonly Arm[] arms={new Arm(-1),new Arm(1)};
     public bool HandStudio;
+    public Quaternion PoseFrame(string joint)=>joints[joint].rotation*Quaternion.Inverse(bind[joint]);
+    public Vector3 PosePivot(string joint)=>joints[joint].position;
+    public bool EVAVisible=>skin.enabled&&skin.gameObject.activeInHierarchy&&!AtGlass&&!HandStudio&&!belowStage&&Preview<0;
     public int HandPreset;
     public string HandsCaption(bool en){
         if(HandPreset>0)return FingerRig.Label(HandPreset,en);
@@ -101,7 +107,7 @@ sealed partial class Nicholas {
         }
     }
     void Rotate(string key,Quaternion rotation){joints[key].rotation=rotation*bind[key];}
-    public float Preview=-1;
+    public float Preview=-1,Speaking;
     int stunt=-1;float stuntAt=-100;
     float scorchAt=-100,flakeAt=-100,puffAt=-100;
     bool scorched,puffed;
@@ -109,7 +115,7 @@ sealed partial class Nicholas {
         if(kind<0){scorchAt=flakeAt=puffAt=-100;}
         if(kind==7)flakeAt=now;
         scorched=puffed=false;
-        stunt=kind;stuntAt=now;
+        pickupRemaining=0;stunt=kind;stuntAt=now;
     }
     static float Beat(float t,float start,float peak,float release,float end){
         return SmoothStep(0,1,InverseLerp(start,peak,t))*SmoothStep(1,0,InverseLerp(release,end,t));
@@ -138,30 +144,37 @@ sealed partial class Nicholas {
           case 6:panic=Beat(age,.04f,.25f,.44f,.53f)+Beat(age,.67f,.86f,1.09f,1.32f);
                  squeeze=Beat(age,.46f,.52f,.66f,.8f)+Beat(age,1.19f,1.31f,1.73f,2.34f);break;
           case 7:squeeze=shield*(.82f+.13f*Sin(age*28));break;
-          case 8:panic=Beat(age,.07f,.21f,.76f,.89f);squeeze=Beat(age,.84f,.91f,1.05f,1.24f);break;
+          case 8:panic=Beat(age,.27f,.49f,1.83f,2.02f);squeeze=Beat(age,2.59f,2.66f,2.75f,2.93f);break;
           case 9:panic=daze;squeeze=flinch;break;
           case 11:panic=Beat(age,0,.07f,.14f,.21f)+Beat(age,.52f,.68f,.91f,1.19f);
                   squeeze=Beat(age,.1f,.18f,.46f,.6f);break;
           case 13:panic=Beat(age,.08f,.19f,.24f,.31f);squeeze=Beat(age,.26f,.3f,.49f,.64f);
                   scowl=Beat(age,.53f,.67f,.99f,1.19f);break;
           case 14:panic=Beat(age,.2f,.25f,.61f,.73f);squeeze=Beat(age,.65f,.73f,.85f,1.08f);
-                  dizzy=Beat(age,.76f,.89f,.98f,1.2f);break;
+                  dizzy=Beat(age,.76f,.89f,.98f,1.2f)+Beat(age,WinterAct.ZapLand,1.65f,1.775f,1.929f);break;
           case 15:scowl=Beat(age,.06f,.22f,.77f,.95f);panic=Beat(age,.82f,.94f,1.03f,1.2f);break;
           case 21:case 22:case 23:
                   float party=PartyTime(age);
                   if(stunt!=22){grin=Beat(age,0,.25f,stunt==21?2.07f:1.31f,stunt==21?2.18f:1.54f);tease=Beat(age,.71f,.79f,.92f,1.04f);}
-                  grin=Max(grin,Beat(party,stunt==23?.65f:0,.94f,6.84f,7.28f));
+                  grin=Max(grin,Beat(party,stunt==23?.65f:0,.94f,8.51f,Applause.Gala));
                   panic=.86f*Beat(party,2.79f,3.01f,3.17f,3.42f);
                   tease=Max(tease,Beat(party,3.86f,3.98f,4.08f,4.21f));break;
         }
         float soot=Beat(t-scorchAt,0,.055f,2.06f,4.27f);
-        if(stunt==14)soot=Max(soot,Beat(age,.16f,.24f,1.07f,1.28f));
+        if(stunt==14)soot=Max(soot,.53f*Beat(age,WinterAct.ZapFirst,.24f,1.724f,1.94f)
+            +.33f*Beat(age,WinterAct.ZapSecond,.82f,1.746f,1.929f)+.39f*Beat(age,WinterAct.ZapLast,1.30f,1.79f,1.921f));
         float powder=Beat(stunt==7?age:t-flakeAt,.07f,.58f,.92f,1.55f);
         if(stunt==5)powder=Max(powder,Beat(age,.18f,.68f,4.14f,5.89f));
-        if(stunt==6)soot=Max(soot,.88f*Beat(age,.48f,.59f,3.26f,5.42f));
+        if(stunt==6)soot=Max(soot,1.21f*Beat(age,.48f,.53f,4.97f,5.68f));
+        if(stunt==57){
+            float ash=Plaza.VolcanoSoot(age);
+            soot=Max(soot,ash);
+            powder=Max(powder,.16f*ash);
+        }
         if(stunt==4)soot=Max(soot,.73f*Beat(age,4.15f,4.24f,5.29f,5.98f));
+        if(stunt==62)powder=Max(powder,.58f*Beat(age,ArmorBeat.Dive,5.81f,8.36f,ArmorBeat.End));
         if(stunt==33)soot=Max(soot,.74f*Beat(age,1.06f,1.17f,1.45f,1.64f));
-        if(stunt<0 && eventKind==1)powder=Max(powder,Beat(t-eventStart,0,2.07f,5.36f,6.21f));
+        if(stunt<0 && eventKind==1)powder=Max(powder,1.94f*Beat(t-eventStart,.35f,5.2f,6.32f,6.92f));
         if(stunt==32)powder=Max(powder,Beat(age,.49f,.7f,1.51f,2.31f)*(1-.65f*Beat(age,.64f,.79f,1.32f,1.49f)));
         if(stunt==35)powder=Max(powder,.8f*Beat(age,.45f,.68f,1.62f,2.12f));
         if(stunt==30)powder=Max(powder,.62f*Beat(age,.14f,.65f,2.7f,3.28f));
@@ -172,7 +185,7 @@ sealed partial class Nicholas {
             powder=Max(powder,.27f*dust);
         }
         float smudge=Beat(t-puffAt,0,.04f,.6f,1.04f);
-        suit.SetVector(stainId,new Vector4(soot,powder,smudge,0));
+        suit.SetVector(stainId,new Vector4(soot,powder,smudge,stunt==6?Clamp01(soot):0));
     }
     int eventKind=-1;
     float eventStart=-100;
@@ -256,6 +269,7 @@ sealed partial class Nicholas {
             if(i==2)value+=.16f*shield;
         }
         if(Preview<0 && specialFace>0)value=Lerp(value,comicFace[i],specialFace);
+        if(i==2&&Preview<0)value=Max(value,Speaking);
         weights[i]=Lerp(weights[i],Clamp01(value)*100,1-Exp(-(i<2?34:17)*dt));
         if(weights[i]<.03f)weights[i]=0;
         if(morph[i]>=0)skin.SetBlendShapeWeight(morph[i],weights[i]);
@@ -288,7 +302,7 @@ sealed partial class Nicholas {
         Vector3 d=Quaternion.Inverse(shoe)*Vector3.down;
         float r=0;
         foreach(var pt in sole)r=Max(r,pt.x*d.x*side+pt.y*d.z);
-        return r+Max(-.16128f*d.y,.06f*d.y)+.004f;
+        return r+Max(-.16128f*d.y,.06f*d.y)+.0007f;
     }
 
     // Hold each boot to its own lower leg. The buckle and fur cuff used to
@@ -338,7 +352,10 @@ sealed partial class Nicholas {
             Quaternion ray=heading*Quaternion.Euler(pitch,0,spreadAngle);
             upper=ray*Quaternion.Euler(lead,0,0);
             lower=ray*Quaternion.Euler(lead-knee,0,0);
-            shoe=AnkleRotation(lower,leg.toe);
+            // The neutral sole is a hard contact. Keep it flush when the shin
+            // can reach it, while retaining the joint limit for airborne poses.
+            shoe=leg.toe*Vector3.up==Vector3.up&&Quaternion.Angle(lower,leg.toe)<20
+                ?leg.toe:AnkleRotation(lower,leg.toe);
             if(belowStage)break;
             Vector3 ankle=top.position+upper*Vector3.down*a+lower*Vector3.down*b;
             clearance=SoleHeight(leg.s,shoe)-ankle.y;
@@ -355,7 +372,7 @@ sealed partial class Nicholas {
            Vector3.Dot(Vector3.Cross(u,l),upper*Vector3.right)>0)invalidKnees++;
         return Max(0,clearance);
     }
-    void LandingTargets(float flop,float elapsed){
+    void LandingTargets(float flop,float elapsed,float stance,float x){
         Transform pelvis=joints["Pelvis"];
         Quaternion frame=pelvis.rotation*Quaternion.Inverse(bind["Pelvis"]);
         float seated=SmoothStep(0,1,InverseLerp(.15f,.88f,flop));
@@ -367,6 +384,12 @@ sealed partial class Nicholas {
             leg.ankle=Vector3.Lerp(boot.position-pelvis.position,forward,seated);
             var flexed=frame*Quaternion.Euler(54+12*kick,-12*leg.s,0);
             leg.toe=Quaternion.Slerp(boot.rotation*Quaternion.Inverse(bind[leg.boot]),flexed,seated);
+            // A planted ankle has a world target, not one inherited from the
+            // breathing and waving keys. PhysicalComedy may move it afterwards.
+            var planted=Quaternion.Euler(0,-8*leg.s,0);
+            var anchor=V(x+leg.s*.311f,SoleHeight(leg.s,planted),.07f);
+            leg.ankle=Vector3.Lerp(leg.ankle,anchor-pelvis.position,stance);
+            leg.toe=Quaternion.Slerp(leg.toe,planted,stance);
         }
     }
     void PlantFeet(){
@@ -379,6 +402,7 @@ sealed partial class Nicholas {
         if(rise>.001f)pelvis.position+=Vector3.up*rise;
     }
     public void Tick(float t,float dt,Body p,bool connected,float x,float lift,float fall,float gust,float air,float bounce,float halo,float impact,float shove,float turn){
+        root.localScale=Vector3.one;root.position=Vector3.zero;
         float smooth=1-Exp(-13*dt),locked=Clamp01(air+gust+bounce*.5f+impact);
         bool face=p!=null&&p.face;
         // Leave only chest breathing when the tracker is connected, even during brief occlusion.
@@ -405,8 +429,8 @@ sealed partial class Nicholas {
         float retreat=stunt==6?1.45f*(1-Pow(1-InverseLerp(.48f,1.37f,age),2))*(1-returnStep):0;
         float stumble=stunt==6?Beat(age,2.52f,2.90f,3.59f,3.95f):0;
         float stride=Sin(returnStep*4*PI);
-        float leap=stunt==8?Beat(age,0,.12f,.65f,.93f):0;
-        float land=stunt==8?Beat(age,.84f,.94f,1.04f,1.23f):0;
+        float leap=stunt==8?Beat(age,.23f,.47f,2.3f,2.6f):0;
+        float land=stunt==8?Beat(age,2.58f,2.68f,2.75f,2.96f):0;
         // Short independent beats. All offsets are local to the gesture, so they
         // leave no residual velocity or lean when the live performer takes over.
         float hide=stunt==11?Beat(age,.01f,.19f,.47f,.73f):0;
@@ -431,7 +455,7 @@ sealed partial class Nicholas {
         float follow=cheer*(1-2*SmoothStep(0,1,InverseLerp(.86f,2.5f,party)));
         float gather=Beat(party,2.49f,2.81f,2.9f,3.08f);
         float reveal=Beat(party,2.9f,3.13f,3.43f,3.83f);
-        float salute=Beat(party,3.48f,3.82f,6.84f,7.28f);
+        float salute=Beat(party,3.48f,3.82f,8.51f,Applause.Gala);
         float gala=Clamp01(present+pull+cheer+gather+reveal+salute);
         float cheerWave=Sin(13*party);
         float show=Clamp01(quick+gala);
@@ -479,6 +503,11 @@ sealed partial class Nicholas {
             joints["Pelvis"].position=pos;
             pelvis=Quaternion.Slerp(pelvis,Quaternion.Euler(0,spin*.48f,tiltBody*.34f),show);
         }
+        // Let the spine carry the performer's idle sway. Keeping the hip on
+        // its neutral support line leaves enough knee travel for both soles.
+        float stance=1-SmoothStep(0,1,Clamp01((Abs(lift)*10+Abs(fall)*.12f+gust+air+flop+pose+impact+Abs(shove)*.02f)*2));
+        joints["Pelvis"].position=Vector3.Lerp(joints["Pelvis"].position,hip+V(x,-.02f,0),stance);
+        pelvis=Quaternion.Slerp(pelvis,Quaternion.identity,stance);
         Rotate("Pelvis",pelvis);
         Quaternion spine=Quaternion.Euler(fold-14*stumble+impact*14-10*air+shove*.65f-34*flop+51*brace-19*tumble+9*sway,torso+slam*27+rocket*13*Sin(age*7)-shield*13+automatic*12*Sin(t*1.3f)+gust*36*Sin(4.3f*t)+Clamp(yaw-torso,-40,40)*.24f,tiltBody*.78f-lean*7-idle*2+side*(62*flop-43*brace+38*down)+18*sway);
         if(show>0)spine=Quaternion.Slerp(spine,Quaternion.Euler(fold,spin,tiltBody*.78f),show);
@@ -646,10 +675,12 @@ sealed partial class Nicholas {
             pelvisJoint.RotateAround(pivot,Quaternion.Euler(0,23,0)*Vector3.right,-360*turns);
         }
         // Gravity, storm and terrain contact all pass through the same final constraint.
-        LandingTargets(flop,elapsed);
+        LandingTargets(flop,elapsed,stance,x);
         PhysicalComedy(age, lift, t-eventStart, elapsed, gust, air);
         PlantFeet();
+        BlendPickup(dt);
         Dress(age);
+        StageScale(age);
         suit.SetVector(headId,joints["Head"].position);
         suit.SetMatrix("_HeadFrame",Matrix4x4.Rotate(bind["Head"]*Quaternion.Inverse(joints["Head"].rotation)));
         if(Preview>=0){

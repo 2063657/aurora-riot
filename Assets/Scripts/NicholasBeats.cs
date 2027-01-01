@@ -30,7 +30,7 @@ sealed partial class Nicholas {
         }
         case 31:{
             // A moment of suspension, then actual free fall into the fissure.
-            if(t<=.79f||t>=1.55f)return;
+            if(t<=.79f||t>=1.30f)return;
             float drop=Clamp01((t-.91f)/.388f);
             p=Vector3.Lerp(p,V(.045f*Sin(19*t),.315f,.13f),E(.79f,.949f));
             p.y-=2.84f*drop*drop;

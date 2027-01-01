@@ -9,8 +9,20 @@ sealed partial class Plaza {
         var obj=Object.Instantiate(Resources.Load<GameObject>(name),root);
         var rr=obj.GetComponentsInChildren<Renderer>();
         var bounds=rr[0].bounds;
-        var mat=Metal(Color.white,0);mat.mainTexture=Resources.Load<Texture2D>(name+"_albedo");
+        var mat=name=="PolarCub"?Mat("PolarFur",Color.white):Metal(Color.white,0);mat.mainTexture=Resources.Load<Texture2D>(name+"_albedo");
         foreach(var r in rr){bounds.Encapsulate(r.bounds);r.sharedMaterial=mat;}
+        if(name=="PolarCub"){
+            // Reuse the same animated vertices and weights for all fur layers.
+            // Unity draws surplus material slots on the final submesh.
+            var layers=new Material[5];layers[0]=mat;
+            for(int i=1;i<layers.Length;i++){
+                layers[i]=new Material(mat);layers[i].SetFloat("_Shell",i*.25f);
+            }
+            foreach(var r in rr){
+                var materials=r.sharedMaterials;
+                if(materials.Length==1)r.sharedMaterials=layers;
+            }
+        }
         if(name=="Reindeer"){mat.SetVector("_Animal",new Vector4(bounds.center.x,bounds.min.y,bounds.center.z,bounds.size.y));}
         obj.transform.position-=new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
         root.localScale=Vector3.one*height/Max(.0001f,bounds.size.y);return root;
@@ -23,6 +35,7 @@ sealed partial class Plaza {
         GroundStep(dt,santa);
         Shader.SetGlobalFloat("_HoofLift",deer.position.y);
         NeighbourFrame(t);
+        if(Theme!="plaza")return;
         Garland(t);
         for(int k=0;k<11;k++){
             float q=Repeat(t*.19f+k*.091f,1);

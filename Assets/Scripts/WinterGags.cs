@@ -10,8 +10,8 @@ sealed partial class Plaza {
     float winterStart,winterDuration;
     bool winterHit;
     Vector3 hailContact;
-    readonly Vector3[] hailMarks=new Vector3[7];
-    readonly bool[] hailBroke=new bool[7];
+    readonly Vector3[] hailMarks=new Vector3[WinterAct.HailCount];
+    readonly bool[] hailBroke=new bool[WinterAct.HailCount];
     readonly Transform[] winterRoots=new Transform[7];
     readonly Transform[] slidingStones=new Transform[2],drifts=new Transform[3];
     Transform hailer,driftShadow,slipIce,brakeDeer,hoofPrint,carton,cartonShade,
@@ -19,7 +19,7 @@ sealed partial class Plaza {
     Texture2D frostNoise;
     Material snowCrustMat,iceStone,slabSurface,pondSurface,brassPaint,gagShade,scatterShade;
     Scatter hailBatch,slateBatch,snowBatch;
-    readonly Scatter[] cornBatch=new Scatter[4];
+    readonly Scatter[] cornBatch=new Scatter[16];
     static readonly Color unlitWhite=new Color(1,1,1,.22f);
     static readonly Color signalRed=new Color(.89f,.028f,.044f,.24f);
     static float StepAt(float t,float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
@@ -138,7 +138,7 @@ sealed partial class Plaza {
         snowCrustMat=Matter(0);iceStone=Matter(1);brassPaint=Mat("NoelFoil",Color.white);
         gagShade=Mat("Shade",new Color(.013f,.027f,.078f,.91f));gagShade.mainTexture=Glow(14);
         scatterShade=Mat("Shade",new Color(.034f,.061f,.17f,.57f));scatterShade.mainTexture=gagShade.mainTexture;
-        hailBatch=new Scatter("Ice pellets",null,Nugget(5,8),iceStone,scatterShade,550);
+        hailBatch=new Scatter("Ice pellets",null,Nugget(5,8),iceStone,scatterShade,724);
         snowBatch=new Scatter("Loose snow",null,Nugget(6,9),snowCrustMat,scatterShade,380);
         slateBatch=new Scatter("Slate splinters",winterRoots[1],Nugget(4,6,true),Matter(2),scatterShade,300);
         hailer=Show("Last hailstone",Nugget(14,23),iceStone,winterRoots[0]);
@@ -147,7 +147,7 @@ sealed partial class Plaza {
     }
     public void WinterGag(int id,float time){
         if(id!=9&&(id<30||id>35))return;
-        ClearWinterGags();winterId=id;winterStart=time;winterDuration=WinterAct.Get(id).length;winterHit=aftershock=false;
+        ClearWinterGags();winterId=id;winterStart=time;winterDuration=WinterAct.Get(id).length;winterHit=aftershock=hailSet=skidLanded=slipBump=false;
         winterRoots[GagIndex(id)].gameObject.SetActive(true);
         if(id==30)System.Array.Clear(hailBroke,0,hailBroke.Length);
         hailBatch.root.gameObject.SetActive(id==30||id==9);
@@ -177,8 +177,8 @@ sealed partial class Plaza {
             case 32:Surge(a,santa);break;
             case 33:LiveWire(a,santa);break;
             case 34:Popcorn(a,santa);break;
-            case 35:BigRoll(a,santa);break;
-            case 9:Skid(a,santa);break;
+            case 35:BigRoll(a,santa);SurfaceSpray(santa.Belt,a-1.43f,1.14f);break;
+            case 9:Skid(a,santa);SurfaceSpray(Vector3.zero,a-2.45f,.88f);break;
         }
     }
     // Analytic ballistic arc. Each landing spends a fixed fraction of the
@@ -191,20 +191,23 @@ sealed partial class Plaza {
         }
         return 0;
     }
+    bool hailSet;
     void HailShower(float t,Nicholas santa){
-        // Seven staggered volleys. Each clump breaks around the hat, not
+        // Accelerating volleys. Each clump breaks around the hat, not
         // through it. The last, heavier stone has a separate shattering pass.
         float width=Max(1.64f,cam.aspect*2.75f);
-        for(int j=0;j<672;j++){
+        for(int j=0;j<92*WinterAct.HailCount;j++){
+            int wave=j%WinterAct.HailCount;
+            float force=wave/(WinterAct.HailCount-1f);
             float layer=SeedFx(701+j),q=SeedFx(1424+j);
             float z=Lerp(-2.74f,2.91f,layer);
             float x=width*(1+z/6)*Signed(j+3461);
-            float r=(.018f+.051f*q*q)*(layer<.29f?1.22f:1);
+            float r=(.021f+.058f*q*q)*(layer<.29f?1.22f:1)*(1+.38f*force);
             if(z<0&&Abs(x)<.39f)r*=.47f;
-            float v=14+8*SeedFx(536+j);
-            float age=t-(.157f+.304f*(j%7)+.235f*SeedFx(j+2371));
+            float v=14+8*SeedFx(536+j)+4*force;
+            float age=t-(WinterAct.HailVolley(wave)-.047f+.166f*SeedFx(j+2371));
             if(age<-.53f||age>.84f)continue;
-            float bounce=2.3f+3.6f*SeedFx(1801+j);
+            float bounce=2.4f+3.6f*SeedFx(1801+j)+.81f*force;
             float y=age<0?-age*(v+age*6):Bounce(age,bounce,22);
             float drift=age<0?age:1-Exp(-2.7f*age);
             var p=new Vector3(x+drift*Signed(j+2187)*.68f,y+r,z+drift*Signed(j+694)*.52f);
@@ -228,42 +231,51 @@ sealed partial class Plaza {
             }
         }
         for(int volley=0;volley<hailMarks.Length;volley++){
-            var anchor=volley%3==0?santa.Left:volley%3==1?santa.Right:santa.HatTop;
-            float a=t-.204f-.304f*volley;
+            // Keep the centre of impact on the wool crown, clear of the raised palms.
+            var anchor=santa.HatTop+santa.FaceRot*P(.086f*Sin(volley*2.4f),-.019f,-.084f);
+            float a=t-WinterAct.HailVolley(volley);
             if(a<-.21f||a>.472f)continue;
+            float force=volley/(WinterAct.HailCount-1f),mass=.13f+.091f*force;
             if(a<0){
-                var core=anchor+new Vector3(-4.47f*a,16*(-a)+.096f,-.036f);
-                hailBatch.Add(core,.13f,540*a,volley);
-                lines.Line(core,core+new Vector3(.079f,.329f,0),.12f,Tint(Color.white,.38f));
+                float lean=volley%2==0?1:-1;
+                var core=anchor+new Vector3(-lean*4.47f*a,16*(-a)+mass*.69f,-.036f);
+                hailBatch.Add(core,mass,540*a,volley);
+                lines.Line(core,core+new Vector3(.086f*lean,.329f,0),mass*.72f,Tint(Color.white,.38f));
             }else{
                 if(!hailBroke[volley]){hailMarks[volley]=anchor;hailBroke[volley]=true;}
                 anchor=hailMarks[volley];
-                for(int n=0;n<23;n++){
+                for(int n=0;n<24+volley;n++){
                     var burst=anchor+RadFx(n*2.4f)*(a*(1.47f+SeedFx(n+83)*2.27f));
                     burst.y+=.091f+a*(2.81f*Signed(n+16)-10.42f*a);
                     burst.y=Max(.022f,burst.y);
-                    hailBatch.Add(burst,(.021f+.039f*SeedFx(n+76))*(1-StepAt(a,.21f,.46f)),a*751,n);
+                    hailBatch.Add(burst,(.021f+.039f*SeedFx(n+76))*(1+.28f*force)*(1-StepAt(a,.21f,.46f)),a*751,n);
                 }
-                haze.Dot(anchor,.79f,Tint(Color.white,.71f*(1-StepAt(a,.023f,.19f))));
+                haze.Dot(anchor,.84f+.45f*force,Tint(Color.white,.71f*(1-StepAt(a,.023f,.19f))));
             }
         }
-        float hit=t-2.38f;
-        if(!winterHit){
-            hailContact=santa.HatTop+Vector3.up*.208f;
-            if(hit>=0){winterHit=true;Burst(hailContact,Ice,52,1.6f);GroundHit(Vector3.zero,.93f);}
+        // Fix the drop line once, off screen. Keep the stone whole as
+        // the hat and neck compress, then replace its volume with fragments.
+        float touch=t-WinterAct.HailImpact,hit=t-WinterAct.HailBreak;
+        var crown=santa.HatTop+santa.FaceRot*P(-.055f,-.044f,-.174f);
+        if(!hailSet&&t>=2.196f){hailContact=crown;hailSet=true;}
+        hailer.gameObject.SetActive(hailSet&&hit<0);
+        if(hailSet&&!winterHit){
+            float drop=Max(0,-touch),press=StepAt(touch,0,.052f);
+            if(touch>=0)hailContact.y=Min(hailContact.y,crown.y);
+            hailer.position=hailContact+Vector3.up*(drop*(18.7f-13.2f*drop)+.312f-.081f*press);
+            hailer.localRotation=Quaternion.Euler(107+drop*148,26+drop*131,32+drop*60);
+            hailer.localScale=P(.445f+.019f*press,.433f-.056f*press,.445f);
+            if(hit>=0){
+                winterHit=true;
+                hailContact.y+=.115f;
+                GroundHit(Vector3.zero,.93f);
+            }
         }
-        hailer.gameObject.SetActive(hit>-.43f&&hit<.045f);
-        var rock=hailContact+Vector3.up*(Max(-hit,0)*13.7f)+Vector3.left*Max(-hit,0)*.58f;
-        hailer.position=rock;hailer.localRotation=Quaternion.Euler(t*219,t*80,t*127);
-        hailer.localScale=Vector3.one*(.299f*(1-StepAt(hit,0,.05f)));
-        if(hit<0&&hit>-.42f){
-            haze.Dot(rock,.91f,Tint(Ice,.48f));
-            stars.Dot(rock+new Vector3(-.126f,.08f,-.236f),.33f,Tint(Color.white,.89f),t);
-        }
-        if(hit>=0)for(int j=0;j<84;j++){
+        if(hit>=0)for(int j=0;j<118;j++){
             float v=1.34f+SeedFx(j+631)*2.93f;
-            var p=hailContact+RadFx(j*2.4f)*((.52f+2.44f*SeedFx(j+80))*hit+.056f);
-            float r=.019f+.081f*Pow(SeedFx(2576+j),2);
+            var p=hailContact+RadFx(j*2.4f)*((.52f+2.44f*SeedFx(j+80))*hit+.28f*Sqrt(SeedFx(122+j)));
+            p.y+=.27f*SeedFx(347+j);
+            float r=.021f+.093f*Pow(SeedFx(2576+j),2);
             p.y+=hit*(v-10*hit);
             if(p.y<r){
                 float land=(v+Sqrt(v*v+40*(hailContact.y-r)))/20;
@@ -275,14 +287,14 @@ sealed partial class Plaza {
     }
     static float BreakEdge(float v){
         int k=RoundToInt(v*144);
-        return .097f*Sin(36*v)+.043f*Sin(116*v)+.058f*Signed(k+320);
+        return .183f*Sin(22*v)+.094f*Sin(43*v)+.041f*Sin(116*v)+.056f*Signed(k+320);
     }
     static Mesh StoneVeins(int sign){
         var m=new NoelCraft();
         // Hairline fractures branch away from matching teeth on the torn edge.
         for(int j=0;j<27;j++){
             float v=(4+j*5)/144f;
-            var a=new Vector3(BreakEdge(v)+.027f*sign,-.002f,v*11.65f-3.15f);
+            var a=new Vector3(BreakEdge(v)+.037f*sign,.009f,v*13.46f-4.96f);
             float slope=Signed(j+639);
             for(int k=0;k<16;k++){
                 int key=81*j+k;
@@ -298,29 +310,38 @@ sealed partial class Plaza {
         }
         return m.Finish("Mortar and frost fractures");
     }
-    // Both waves of the quake vent dust along the seam. Shaded, translucent
-    // stamps occlude the street behind them instead of glowing like sparks.
-    readonly Transform[] masonryDust=new Transform[56];
     bool aftershock;
     Material hairline;
-    void PrepareDust(){
-        var dust=Mat("Shade",Color.white);
-        dust.mainTexture=Tex(128,128,(u,v)=>{
-            float x=u*2-1,y=v*2-1;
-            float noise=.57f*PerlinNoise(12+4*x,7+4*y)+.27f*PerlinNoise(12*x+20,12*y+62)
-                +.16f*PerlinNoise(u*29,v*29);
-            float plume=Clamp01(1.21f-Sqrt(x*x+y*y)+.42f*(noise-.5f));
-            var c=Color.Lerp(new Color(.19f,.19f,.28f),new Color(.86f,.82f,.74f),
-                noise*.75f+.39f*y);
-            return Tint(c,StepAt(plume,.2f,1)*(.36f+.44f*noise));
-        });
-        for(int j=0;j<masonryDust.Length;j++){
-            var tr=masonryDust[j]=Quad("Stone dust",dust);
-            tr.SetParent(winterRoots[1],false);
+    // A front runs away from the camera. The second shock propagates
+    // outwards from the break directly beneath the actor.
+    static float FractureAt(int section,bool second){
+        return second?1.17f+.086f*Abs(section-2):.127f+.106f*section;
+    }
+    void FaultDust(float t){
+        if(t<.12f||t>2.83f)return;
+        for(int wave=0;wave<2;wave++)for(int section=0;section<8;section++){
+            float age=t-FractureAt(section,wave==1);
+            if(age<=0||age>1.15f)continue;
+            for(int j=0;j<10;j++){
+                int key=wave*80+section*10+j;
+                int side=j%2==0?-1:1;
+                float q=SeedFx(key+53),u=(age-.135f*SeedFx(key+194))/(.68f+.32f*q);
+                if(u<=0||u>=1)continue;
+                // Sample the actual broken lip, including its depth jitter.
+                float z=-1.69f+1.15f*section+.45f*Signed(key+733);
+                var bank=side<0?leftBank:rightBank;
+                float x=LipX(bank,z),flow=1-Exp(-4*u);
+                bool jet=j<4;
+                float drift=jet?.17f+.31f*q:.52f+.57f*q;
+                var p=P(x+side*drift*flow,.062f+bank.y+flow*(jet?.31f:.13f)+
+                    u*(jet?.38f+.39f*q:.12f+.23f*q),z-.23f*u);
+                float opacity=GateAt(u,0,.086f,.27f,1)*faultVisibility;
+                float size=.19f+flow*(.34f+.24f*q)+u*(jet?.34f:.16f);
+                Puff(p,size,opacity*(jet?.72f:.54f),key*.37f,0,jet?.46f:.74f);
+            }
         }
     }
     void BuildFault(){
-        PrepareDust();
         slabSurface=Mat("FaultLine",Color.white);slabSurface.SetTexture("_Grain",frostNoise);
         hairline=Mat("FaultLine",Color.white);hairline.SetFloat("_Polish",-1);hairline.SetTexture("_Grain",frostNoise);
         for(int j=0;j<2;j++){
@@ -355,8 +376,7 @@ sealed partial class Plaza {
         bed.uv=new Vector2[4];
         Show("Unlit foundation",bed,slabSurface,winterRoots[1]);
     }
-    void Fault(float t){Shader.SetGlobalFloat("_DeepPit",t<1.55f?1:0);
-        DriftAcross(t,false);
+    void Fault(float t){Shader.SetGlobalFloat("_DeepPit",t<2.48f?1:0);
         float slide=faultSlide,visibility=faultVisibility;
         slabSurface.mainTexture=backdrop.mainTexture;
         slabSurface.SetFloat("_Aspect",cam.aspect);slabSurface.SetFloat("_Open",slide);
@@ -365,33 +385,19 @@ sealed partial class Plaza {
         hairline.SetColor("_Tint",Tint(Color.white,visibility));
         if(t>=.25f&&!winterHit){GroundHit(Vector3.zero,1);QuakeImpulse(false);winterHit=true;}
         if(t>=1.22f&&!aftershock){GroundHit(Vector3.forward*.4f,1);QuakeImpulse(true);aftershock=true;}
-        for(int j=0;j<masonryDust.Length;j++){
-            var tr=masonryDust[j];
-            float d=SeedFx(j+733)*9.2f-1.79f;
-            float age=t-(j<29?.148f:1.18f)-.044f*Abs(d)-.26f*SeedFx(j+272);
-            float u=age/(.69f+.53f*SeedFx(j+63));
-            bool visible=u>0&&u<1;
-            tr.gameObject.SetActive(visible);
-            if(!visible)continue;
-            float side=j%2==0?-1:1;
-            float puff=Pow(Max(0,Sin(PI*u)),.58f)*visibility;
-            float size=(.73f+1.11f*SeedFx(66+j))*puff;
-            tr.position=new Vector3(side*(slide*.57f+u*(.37f+.89f*SeedFx(j+151))),.062f+
-                u*(.29f+.69f*SeedFx(92+j)),d-.37f*age);
-            tr.localScale=new Vector3(1.64f*size,size,1);
-            tr.localRotation=Quaternion.Euler(0,0,side*(u*43-17));
-        }
         for(int j=0;j<294;j++){
             float q=SeedFx(531+j),r=.018f+.154f*Pow(SeedFx(135+j),2);
             int side=j%2==0?-1:1;
             float d=SeedFx(930+j)*8.87f-2.04f;
-            float age=t-(j<171?.12f+q*.53f:1.2f+q*.34f)-.031f*Abs(d);
+            int section=Clamp(RoundToInt((d+1.69f)/1.15f),0,7);
+            float age=t-FractureAt(section,j>=171)-q*.17f;
             if(age<0)continue;
-            var p=new Vector3(side*(slide*.64f+(.055f+1.36f*SeedFx(j+261))*(1-Exp(-4*age))),0,d);
+            float lip=LipX(side<0?leftBank:rightBank,d);
+            var p=new Vector3(lip+side*(.055f+1.36f*SeedFx(j+261))*(1-Exp(-4*age)),0,d);
             p.z+=age*Signed(j+61)*.69f;
             p.y=.66f*r+Bounce(age,1.28f+4.43f*SeedFx(j+553),17);
             if(j%5==0){
-                p.x=side*(.57f*slide-.37f*StepAt(age,0,.35f));
+                p.x=lip-side*.39f*StepAt(age,0,.35f);
                 p.y=age*(2.5f+q-11*age);
                 if(p.y< -2.9f)continue;
             }
@@ -516,6 +522,10 @@ sealed partial class Plaza {
         }
         Discharge(santa.Right+Vector3.back*.13f,belt,beat,bolt);
         Discharge(santa.Left+Vector3.back*.13f,belt,beat+4,bolt);
+        if(Theme=="plaza"&&bolt>.15f){
+            haze.Dot(belt,.63f,Tint(Ice,.41f*bolt));
+            stars.Dot(santa.HatTop,.33f,Tint(Ice,.77f*bolt),t*22);
+        }
         for(int k=0;k<42;k++){
             var dir=CircleXY(k*2.4f);
             if(k<12){
@@ -616,26 +626,57 @@ sealed partial class Plaza {
         slipIce=Show("Flash freeze",Surface(1,1,(u,v)=>new Vector3(2*u-1,-.002f,2*v-1)),pondSurface,winterRoots[6]);
         brakeDeer=Model("Reindeer",1);
         brakeDeer.SetParent(winterRoots[6],false);
+        var ribbon=new Mould();
+        for(int s=-1;s<=1;s+=2)ribbon.Oval(Mould.red,s*.056f,0,0,.059f,.042f,.032f,21*s);
+        ribbon.Bead(Mould.gold,0,0,-.022f,.036f);
+        snag=ribbon.Attach(brakeDeer,Mat("NoelFoil",Color.white),"Snagged bow",.123f,.87f,.16f);
         hoofPrint=GagShadow("Grounded hooves",winterRoots[6]);
     }
     readonly Vector3[,] scratches=new Vector3[2,100];
     readonly int[] scratchCount=new int[2];
+    Transform snag;
+    bool skidLanded,slipBump;Vector3 ballStart;
     void Skid(float t,Nicholas santa){
-        float freeze=GateAt(t,.053f,.417f,1.67f,2.11f);
+        float freeze=GateAt(t,.053f,.417f,2.63f,3.05f);
         Shader.SetGlobalFloat("_PlazaRime",freeze);
-        float engage=GateAt(t,.14f,1.187f,1.848f,2.12f);
+        float engage=GateAt(t,.14f,1.187f,2.62f,3.075f);
         float check=GateAt(t,1.291f,1.427f,1.446f,1.689f);
         Vector3 stop=new Vector3(1.02f+.042f*check,0,.08f+.046f*check);
         // Match the path and scale of the ordinary plaza deer at both cuts.
         var p=Vector3.Lerp(deer.position,stop,engage);
         p.x+=.69f*Sin(engage*PI);
         var facing=Quaternion.Slerp(deer.rotation,Quaternion.Euler(0,-175-4*check,0),engage);
+        float flight=Clamp01((t-1.32f)/.48f),land=GateAt(t,1.73f,1.81f,2.23f,2.55f);
+        p+=engage*new Vector3(.126f*flight,3.96f*flight*(1-flight)-.086f*land,-.55f*flight);
+        facing*=Quaternion.Euler(-29*Sin(PI*flight)+14*land,0,-31*Sin(PI*flight));
+        snag.localScale=Vector3.one*GateAt(t,1.79f,1.88f,2.69f,3);
+        snag.localRotation=Quaternion.Euler(0,0,26*Sin(17*t));
         brakeDeer.SetPositionAndRotation(p,facing);
+        if(!skidLanded&&t>=1.8f){
+            ballStart=stock[6].offset;skidLanded=true;
+            GroundHit(new Vector3(1.13f,0,-.43f),1);
+            Burst(p+Vector3.up*.28f,Amber,48,1.64f);
+        }
+        if(t>1.8f&&t<2.48f){
+            var ball=stock[6];
+            float u=InverseLerp(1.8f,2.208f,t);
+            ball.offset=Vector3.Lerp(ballStart,new Vector3(.30f,0,-.25f),u);
+            ball.offset.y=.156f*Abs(Sin(PI*u*2))*(1-u);
+            ball.rotation=Quaternion.Euler(0,0,310*u);
+            ball.velocity=Vector3.zero;
+            if(t>2.208f){
+                float v=InverseLerp(2.208f,2.48f,t);
+                ball.offset+=new Vector3(-1.09f*v,.26f*Sin(PI*v),-.28f*v);
+                ball.rotation=Quaternion.Euler(0,0,310+372*v);
+            }
+        }
+        if(t>=2.45f&&!slipBump){slipBump=true;GroundHit(Vector3.zero,.57f);}
+
         float height=Lerp(.86f,1.56f,engage);
         brakeDeer.localScale=Vector3.one*height;
-        SetShade(hoofPrint,p,1.13f*height,1.79f*height);
+        SetShade(hoofPrint,new Vector3(p.x,0,p.z),1.13f*height,1.79f*height);
         hoofPrint.localRotation=facing*Quaternion.Euler(90,0,0);
-        if(engage>.57f)foreach(var prop in stock)Nudge(prop,p,.31f,Min(.05f,Time.deltaTime));
+        if(engage>.57f&&p.y<.13f)foreach(var prop in stock)Nudge(prop,p,.31f,Min(.05f,Time.deltaTime));
         if(!winterHit&&t>=1.32f){
             Burst(new Vector3(.76f,.736f,-.35f),Ice,36,1.21f);GroundHit(p,.66f);winterHit=true;
         }

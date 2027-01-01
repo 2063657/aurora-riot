@@ -32,7 +32,7 @@ Shader "North/CoalCrust" {
     }
     float heat=saturate(.47+.7*n.y+grain.x+grain2.y*.3+.16*sin(_Now*18));
     float rim=1.-saturate(dot(n,v));
-    float fissure=(1.-smoothstep(0.,.038,b-a))*heat+.23*exp(-12.*(b-a))*heat;
+    float fissure=(1.-smoothstep(0.,.062,b-a))*heat+.31*exp(-10.*(b-a))*heat;
     float highlight=pow(saturate(dot(reflect(-v,n),normalize(float3(-.72,.8,-.6)))),13.);
     float3 basalt=float3(.058,.051,.063)*(.91+grain.r+grain.g*.85+grain2.r+.37*n.y);
     basalt+=float3(.36,.47,.61)*(highlight*(1.+grain.g)+rim*rim*.5);

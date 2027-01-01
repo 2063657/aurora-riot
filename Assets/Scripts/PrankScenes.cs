@@ -20,7 +20,7 @@ sealed partial class Plaza {
     Transform gumTrails;
     Material gallopCoat,glazeFilm,glassFog,snowDust,sticky;
     Vector3 sneezeOrigin,deerOrigin,burstOrigin,hitPrint;
-    bool sneezed,cutLoose,crashed,gumBurst,prints,tracksSet,prankLanded;
+    bool sneezed,cutLoose,crashed,gumBurst,prints,tracksSet,prankLanded,parcelsTossed;
     int swiftCount;
     readonly Vector3[] swiftPath=new Vector3[14];
     readonly float[] swiftTime=new float[14];
@@ -144,9 +144,9 @@ sealed partial class Plaza {
             cutLoose=tracksSet=false;
             deer.gameObject.SetActive(false);deerContact.gameObject.SetActive(false);
             break;
-        case 39:crashed=false;prankLanded=false;break;
+        case 39:parcelsTossed=false;crashed=false;prankLanded=false;break;
         case 40:prankLanded=false;break;
-        case 41:gumBurst=false;break;
+        case 41:gumBurst=false;System.Array.Clear(gumPush,0,3);break;
         case 42:prints=false;swiftCount=0;break;
         }
     }
@@ -161,7 +161,10 @@ sealed partial class Plaza {
         }
         switch(i){
             case 7:SneezeCloud(t,santa);break;
-            case 8:Antlers(t,santa);break;
+            case 8:
+                Antlers(t,santa);
+                SurfaceSpray(new Vector3(santa.Belt.x,0,santa.Belt.z),t-1.43f,1.03f);
+                break;
             case 9:Stack(t,santa);break;
             case 10:Toffee(t,santa);break;
             case 11:Gum(t,santa);break;
@@ -173,20 +176,23 @@ sealed partial class Plaza {
         float s=t-1.06f;
         if(!sneezed)sneezeOrigin=nose;
         if(s>0){
-            float blast=GateAt(s,0,.36f,.49f,.838f);
-            int n=0;
-            foreach(var item in stock){
-                int side=item.Position.x<0?-1:1;
-                float phase=Clamp01((s-.07f*SeedFx(n))/.754f);
-                float arc=4*phase*(1-phase);
-                item.model.position+=new Vector3(side*(.91f+SeedFx(n)),1+1.25f*SeedFx(n+17),1.24f)*arc;
-                item.model.Rotate(0,phase*360,side*phase*720);
-                item.contact.localScale*=1-arc;
-                n++;
+            if(!sneezed){
+                int n=0;
+                foreach(var item in stock){
+                    float dx=item.offset.x;
+                    // Inject once, then leave friction, collisions and roll to GroundStep.
+                    item.velocity+=new Vector3(Sign(dx)*(1.4f+SeedFx(n)*2.1f),
+                        4.6f+2.13f*SeedFx(n+17),1.71f+1.32f*Sin(n*7))*item.mobility;
+                    n++;
+                }
             }
-            deer.position+=new Vector3(1.25f,1.35f,1.64f)*blast;
-            deer.Rotate(-43*blast,0,-26*blast);
-            deerContact.localScale*=1-blast;
+            float launch=Clamp01(s/.68f),walkBack=StepAt(s,.91f,1.65f);
+            float fly=4*launch*(1-launch),stagger=GateAt(s,.65f,.74f,.88f,1.14f);
+            float step=GateAt(s,.85f,.99f,1.44f,1.65f)*Sin(24*s);
+            var drift=new Vector3(.81f*launch+.078f*stagger,0,1.37f*launch)*(1-walkBack);
+            deer.position+=drift+Vector3.up*(1.48f*fly+.071f*Abs(step));
+            deer.Rotate(-34*fly+19*stagger,33*stagger,-25*fly+12*stagger*Sin(27*s)+6*step);
+            deerContact.position+=drift;deerContact.localScale*=1-fly;
         }
         if(s<0){
             // Two short inhales pull loose frost toward the moustache.
@@ -209,7 +215,7 @@ sealed partial class Plaza {
             var dir=CircleXY(j*2.4f);
             var p=sneezeOrigin+dir*r+new Vector3(0,-4*age*age,-age*(5.49f+5*z));
             float fall=EaseFx(.56f,.13f,age);
-            if(j%4==0)haze.Dot(p,.32f+age*1.28f,Tint(Color.white,.135f*fall));
+            if(j%4==0)haze.Dot(p,.32f+age*1.28f,Tint(Color.white,.2f*fall));
             else sparks.Dot(p,.018f+.048f*z,Tint(Color.white,.89f*fall));
             if(j%9==0)lines.Line(p,p-.227f*dir,.022f,Tint(Ice,fall));
         }
@@ -218,7 +224,7 @@ sealed partial class Plaza {
             var edge=CircleXY(2.4f*k);
             var p=nose+edge*(.478f+.36f*SeedFx(k))+Vector3.back*.38f;
             p.y+=s*.21f;
-            haze.Dot(p,.52f,Tint(Color.white,.098f*cloud));
+            haze.Dot(p,.52f,Tint(Color.white,.149f*cloud));
         }
     }
     void Antlers(float t,Nicholas santa){
@@ -299,22 +305,44 @@ sealed partial class Plaza {
         new Vector3(.065f,.014f,-.755f),new Vector3(-.24f,.443f,-.79f),
         new Vector3(-.779f,.462f,-.747f),new Vector3(-.513f,.833f,-.658f)
     };
-    readonly Transform[] avalancheBoxes=new Transform[12];
+    readonly Transform[] avalancheBoxes=new Transform[24];
     void Stack(float t,Nicholas santa){
         for(int k=0;k<avalancheBoxes.Length;k++){
             var extra=avalancheBoxes[k];
             if(!extra){
                 extra=avalancheBoxes[k]=Object.Instantiate(boxes[k%boxes.Length],antics[2]);
             }
-            float u=t-.77f-k*.053f;
-            extra.gameObject.SetActive(u>=0);
-            if(u<0)continue;
-            int side=k%2==0?1:-1;
-            float drop=Clamp01(u/.58f),hop=Max(0,u-.58f);
-            float baseY=.02f+(k/6)*.299f;
-            extra.position=new Vector3(side*(.42f+.37f*((k/2)%3)+.47f*(1-drop)),baseY+3.62f*(1-drop*drop)+Bounce(hop,2.3f,16),-.83f+.43f*(k%3));
-            extra.rotation=Quaternion.Euler(182*(1-drop),k*47,side*114*(1-drop));
-            extra.localScale=boxScales[k%boxes.Length]*(.77f*(1-StepAt(t,2.01f,2.247f)));
+            bool square=Theme=="plaza";
+            int row=k/6,col=(k/2)%3,side=k%2==0?1:-1;
+            float u=t-(square?.66f+.041f*k:.77f+.053f*k);
+            float exit=Clamp01((t-2.505f+.024f*row-.052f*SeedFx(k+39))/.364f);
+            bool active=u>=0&&(square?exit<1:k<12);
+            extra.gameObject.SetActive(active);
+            if(!active)continue;
+            if(!square){
+                float drop=Clamp01(u/.58f),hop=Max(0,u-.58f);
+                float scatter=StepAt(t,1.6f+.032f*(k%5),2.27f+.044f*(k%5));
+                float scatterX=scatter*(.38f+.28f*SeedFx(105+k));
+                extra.position=new Vector3(side*(.42f+.37f*col+.47f*(1-drop)+scatterX),.02f+row*.268f+3.62f*(1-drop*drop)+Bounce(hop,2.3f,16)+.14f*Sin(PI*scatter),-.83f+.43f*(k%3)+scatter*.41f);
+                extra.rotation=Quaternion.Euler(182*(1-drop),k*47+scatter*73,side*(114*(1-drop)+13*scatter));
+                extra.localScale=boxScales[k%boxes.Length]*(.77f*(1-StepAt(t,3.19f+.11f*SeedFx(k),3.67f)));
+                continue;
+            }
+            float fall=Clamp01(u/.53f),seed=SeedFx(39+k);
+            float twitch=Sin(21*t+.43f*row)*GateAt(t,1.91f,2.08f,2.33f,2.5f);
+            float fling=exit*(1.58f-.58f*exit);
+            float x=.414f+.361f*col+.049f*Sin(3.1f*k)-.032f*row+.025f*twitch;
+            float y=.016f+.315f*row+3.72f*(1-fall*fall)+Bounce(Max(0,u-.53f),2.07f,19);
+            float z=-.591f+.39f*col+.153f*Sin(k*2.19f);
+            extra.position=P(side*(x+.36f*(1-fall)+(2.57f+.53f*seed)*fling),
+                y+exit*(1-exit)*(1.61f+4.23f*seed),z-exit*(.41f+1.08f*seed));
+            extra.rotation=Quaternion.Euler(159*(1-fall)+232*exit,k*47+216*exit,
+                side*(98*(1-fall)+6*twitch+exit*(118+143*seed)));
+            extra.localScale=boxScales[k%boxes.Length]*(.778f+.07f*seed);
+            if(exit>0&&exit<.5f)haze.Dot(P(side*x,.12f+exit,z-.1f),.48f+exit,Tint(Color.white,.28f*(1-2*exit)));
+        }
+        if(Theme=="plaza"&&!parcelsTossed&&t>=2.5f){
+            parcelsTossed=true;GroundHit(Vector3.zero,.8f);Burst(P(0,.54f,-.3f),Amber,48,2.43f);
         }
         var hands=(santa.Left+santa.Right)*.5f;
         var spread=santa.Right-santa.Left;
@@ -349,6 +377,13 @@ sealed partial class Plaza {
                 float hang=.269f+.047f*i+(i==5?.067f:0);
                 float fall=Clamp01(s/hang);
                 var landing=rubble[i];
+                // The upper parcels slip off his shoulder, leaving his face exposed.
+                float slip=StepAt(s,hang,hang+.255f);
+                if(i>=3){
+                    landing.x+=(i==4?-.29f:.81f)*slip;
+                    landing.y=Lerp(landing.y,i==5?.409f:.022f,slip);
+                    landing.z-=.18f*slip;
+                }
                 float after=Max(0,s-hang);
                 var settle=Quaternion.Euler(-2+i*2,17*Sin(3.7f*i)+7,4*Cos(2.14f*i)-4);
                 float flung=4*fall*(1-fall);
@@ -370,8 +405,14 @@ sealed partial class Plaza {
                     }
                 }
                 spin=Quaternion.Slerp(spin,settle,fall)*Quaternion.Euler(-12*flung,58*flung,(27+4*i)*flung-6*Sin(after*38)*Exp(-after*17));
-                float slide=EaseFx(1.981f+.014f*Sin(4*i),2.245f,t);
-                center.x+=slide*(landing.x<-.5f?-1.47f:1.78f);
+                // The first push only rocks the stack. The second one throws it clear.
+                float strain=Sin(t*20+i)*GateAt(t,1.96f,2.055f,2.31f,2.49f);
+                float push=StepAt(t,2.48f+.05f*SeedFx(i),2.84f);
+                center+=P(.038f*strain,.017f*Abs(strain),-.053f*strain);
+                spin*=Quaternion.Euler(9*strain,0,11*strain);
+                float slide=Theme=="plaza"?EaseFx(2.48f+.038f*Sin(4*i),2.84f+.04f*SeedFx(i+2),t):EaseFx(2.55f+.074f*Sin(4*i),3.03f+.2f*SeedFx(i+2),t);
+                center.x+=(landing.x<-.5f?-.12f:.14f)*push;
+                center.x+=slide*(landing.x<-.5f?-1.47f:1.78f)*(Theme=="plaza"?1.73f:1);
                 center.y+=Sin(slide*PI)*(.29f+.32f*SeedFx(i+422))-.28f*slide;
                 center.y=Max(.018f,center.y);
                 spin*=Quaternion.Euler(35*slide,109*slide,71*slide);
@@ -392,6 +433,7 @@ sealed partial class Plaza {
     static readonly Color maple=new Color(1,.49f,.034f);
     void Toffee(float t,Nicholas santa){
         float s=t-1.10f;
+        SurfaceSpray(santa.Belt,t-1.528f,.77f);
         if(!prankLanded&&t>1.528f){prankLanded=true;GroundHit(santa.Belt,1);}
         if(s>.424f&&s<.766f){
             float age=s-.424f;
@@ -485,6 +527,28 @@ sealed partial class Plaza {
             mesh.RecalculateNormals();mesh.RecalculateBounds();
         }
     }
+    // Use the projected top of the actual bubble at each plaque. Store peak
+    // displacement until the film tears so the badges cannot follow it down.
+    readonly Vector3[] gumPush=new Vector3[3];
+    public Vector3 BubblePush(int k)=>prankTimes[11]<0?Vector3.zero:gumPush[k];
+    void PushPlaques(float t){
+        var c=cam.WorldToViewportPoint(gumball.position);
+        float metric=1920/(2*c.z*Tan(cam.fieldOfView*Deg2Rad*.5f));
+        float radius=metric*gumball.localScale.x;
+        float vertical=metric*gumball.localScale.y;
+        float offset=(c.x-.5f)*1920*cam.aspect;
+        for(int k=0;k<3;k++){
+            int sign=k==0?0:k==1?-1:1;
+            float x=sign*(cam.aspect>1?280:237);
+            float dist=Max(0,Abs(offset-x)-88);
+            float depth=1920*(1-c.y)-vertical*Sqrt(Max(0,1-dist*dist/(radius*radius)));
+            float contact=dist<radius?Clamp01(((sign==0?321:334)-depth)/101):0;
+            if(sign!=0)contact*=StepAt(gumPush[0].y,23,78);
+            float push=Max(gumPush[k].y,contact*(sign==0?111:90));
+            gumPush[k]=new Vector3(sign*.46f*push,push,sign*push*.112f);
+        }
+    }
+    readonly Vector3[] gumReleased=new Vector3[3];
     void Gum(float t,Nicholas santa){
         float s=t-.98f;
         var q=santa.FaceRot;
@@ -493,12 +557,29 @@ sealed partial class Plaza {
         gumball.gameObject.SetActive(blowing);
         film.gameObject.SetActive(!blowing);
         if(blowing){
-            float r=.031f+.168f*EaseFx(.037f,.366f,t)+.419f*EaseFx(.308f,.956f,t);
+            float r=.031f+.168f*EaseFx(.037f,.366f,t)+.483f*EaseFx(.308f,.92f,t);
             float wobble=.036f*Sin(23*t);
-            gumball.SetPositionAndRotation(lip+q*new Vector3(.033f*Sin(14*t),r*.46f,-r*.82f),q);
-            gumball.localScale=new Vector3(1+wobble,1.056f-wobble,1)*r;
+            // Keep the lower lip of the bubble attached. As the nameplates
+            // reach the top of their travel the gum flattens and bulges sideways.
+            var center=lip+q*new Vector3(.033f*Sin(14*t),r*.46f,-r*.82f);
+            float halfHeight=r*(1.056f-wobble);
+            float distance=cam.WorldToViewportPoint(center).z;
+            float ceiling=cam.ViewportToWorldPoint(P(.5f,.88f,distance)).y;
+            float squeeze=Clamp(.5f*(center.y+halfHeight-ceiling),0,.49f*halfHeight);
+            float width=r*(1+wobble)+.42f*squeeze;
+            gumball.SetPositionAndRotation(center-Vector3.up*squeeze,cam.transform.rotation);
+            gumball.localScale=new Vector3(width,halfHeight-squeeze,r);
+            PushPlaques(t);
         }else{
-            if(!gumBurst){burstOrigin=lip+q*new Vector3(0,.197f,-.36f);gumBurst=true;}
+            if(!gumBurst)gumPush.CopyTo(gumReleased,0);
+            for(int k=0;k<3;k++){
+                float u=Max(0,s-.024f*k);
+                gumPush[k]=gumReleased[k]*(Cos(u*15)*Exp(-5.3f*u)*(1-StepAt(u,.62f,.88f)));
+            }
+            if(!gumBurst){
+                burstOrigin=lip+q*new Vector3(0,.197f,-.36f);gumBurst=true;
+                if(Theme=="plaza")Burst(burstOrigin,new Color(1,.32f,.7f),31,1.91f);
+            }
             float open=EaseFx(1.194f,1.401f,t),peelOff=EaseFx(1.664f,1.984f,t);
             float squash=1+1.57f*Exp(-28*s);
             glazeFilm.SetFloat("_Open",open);
@@ -529,9 +610,11 @@ sealed partial class Plaza {
             }
             swiftPath[0]=Vector3.Lerp(santa.center,santa.Face,.18f);
             swiftTime[0]=t;swiftCount=Min(swiftPath.Length,swiftCount+1);
-            for(int i=0;i<39;i++){
-                float r=SeedFx(i),length=.058f+.145f*r;
-                Vector3 offset=CircleXY(2.4f*i)*(.247f+.53f*SeedFx(i+9))+Vector3.forward*.29f;
+            // Keep the central sightline clear as the dive accelerates.
+            float dive=EaseFx(.92f,1.49f,t);
+            for(int i=0;i<29;i++){
+                float r=SeedFx(i),length=.071f+.174f*r;
+                Vector3 offset=CircleXY(2.4f*i)*(.247f+.28f*dive+.53f*SeedFx(i+9))+Vector3.forward*.29f;
                 for(int k=1;k<swiftCount;k++){
                     float tail=(t-swiftTime[k])/length;if(tail>=1)break;
                     var a=swiftPath[k-1]+offset;

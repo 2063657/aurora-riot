@@ -57,36 +57,98 @@ output{border-top:1px solid #36526b;padding:10px 0;font-size:14px;z-index:2}
 @media(max-width:530px){#chips{grid-template-columns:repeat(5,minmax(0,1fr))}header{gap:6px}header b{display:none}header h1{font-size:19px}#launch{padding:8px 12px}}
 @media(max-width:405px){#chips{grid-template-columns:repeat(4,minmax(0,1fr))}}
 header .subtitle{display:block;color:#b6d1e4;font-size:12px;letter-spacing:.06em;margin-top:3px}header small{letter-spacing:.12em} #launch{flex-shrink:0}
+#audience{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:9px}
+#audience button{display:flex;align-items:center;justify-content:center;gap:5px;flex-direction:column;padding:6px 1px;font-size:13px;background:#142b43}
+#audience canvas{height:30px;width:30px;border-radius:50%}
+#audience button:hover{background:#28536b}
+#audience [aria-pressed=true]{background:#443a2d;border-color:#ffd984;color:#ffe2a6}
+@media(max-width:405px){#audience{grid-template-columns:repeat(3,1fr)}#audience button{flex-direction:row}}
+#themes{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:6px 0 10px;color:#ffe5b2;font-size:14px}
+#themes button{padding:7px 9px;flex:1 1 auto;font-size:14px}
+#themes button[aria-pressed=true]{color:#183034;background:#ffe1a1;border-color:#ffde94}
+body.moon #giftStage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body.moon #giftStage h2,body.moon #rescue{grid-column:1/-1;margin:0 0 4px!important}
+body.moon #giftStage .row{display:contents}
+@media(max-width:590px){body.moon #chips{grid-template-columns:repeat(3,minmax(0,1fr))}}
+body.moon #themes button[aria-pressed=true]{background:#99ecff;border-color:#c3f5ff;color:#102c47}
+body.moon [data-spell]{background:linear-gradient(125deg,#233862,#153753);border-color:#4072a4;color:#e7f7ff}
+body.moon #chips button{background:#132f48;border-color:#38587b}
+body.moon #chips span{color:#7be5ff}
+body.moon [data-spell]:hover,body.moon #chips button:hover{background:#24567e}
 </style></head><body>
-<aside id="preview"><video muted autoplay playsinline></video></aside><main><header><b>✦</b><div><small>SANTA SCRAMBLE · v0.1.45</small><h1>圣诞老人手忙脚乱</h1><span class="subtitle">圣诞直播互动游戏 · 本机模拟版</span></div><button id="launch" title="打开本目录下的《圣诞老人手忙脚乱》游戏">启动游戏</button></header>
-<strong id="connection">连接游戏中…</strong><section><h2>模拟观众<span class="caption">换昵称可测试多人接力</span></h2><div class="row">
+<aside id="preview"><video muted autoplay playsinline></video></aside><main><header><b>✦</b><div><small>SANTA SCRAMBLE · v0.1.61</small><h1>圣诞老人手忙脚乱</h1><span class="subtitle">圣诞直播互动游戏 · 本机模拟版</span></div><button id="launch" title="打开本目录下的《圣诞老人手忙脚乱》游戏">启动游戏</button></header>
+<strong id="connection">连接游戏中…</strong><div id="themes" role="group" aria-label="场景主题">场景</div><section><h2>模拟观众<span class="caption">点选头像切换，也可自定义昵称</span></h2><div class="row">
 <button id="badge" title="选择头像" aria-label="选择头像"><canvas width="80" height="80"></canvas></button>
 <input aria-label="观众昵称" maxlength="14" placeholder="观众昵称" id="who" value="北极光">
-<button id="choose">换头像</button><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="file"></div></section>
+<button id="choose">换头像</button><input type="file" accept="image/png,image/jpeg,image/webp" hidden id="file"></div>
+<div id="audience" role="group" aria-label="切换模拟观众"></div></section>
 
 <section><h2>点赞回礼<span class="caption" id="queue">每满一轮可再次触发</span></h2>
 <div id="meters"><div><label>每 5 赞开礼盒<b id="solo">— / 5</b></label><progress id="mine" value="0" max="5"></progress></div><div><label>全场礼物雨<b id="group">— / 50</b></label><progress id="all" value="0" max="50"></progress></div></div>
 <div class="row"><button id="like">点赞 +1</button><button id="full">点赞 +5</button><button id="boost" title="模拟没有昵称的全场点赞，只计入全场">全场助力 +45</button></div>
-<p id="party">试双重庆典时，先清场，点全场助力 +45，再用当前昵称点 +5。</p></section>
-<section><h2>弹幕口令<span class="caption">点击发送 · 悬停看动作说明</span></h2><form class="row"><input id="msg" maxlength="15" value="下雪" aria-label="弹幕"><button id="send" type="submit">发送弹幕</button></form><div id="chips"><button data-word="下雪" title="弹幕输入“下雪”，大雪扑面。Chat SNOW for a snow squall.">下雪<span>SNOW</span></button><button data-word="撞屏" title="弹幕输入“撞屏”，让他一头撞上玻璃。Chat SPLAT to squish Santa.">撞屏<span>SPLAT</span></button><button data-word="爆竹" title="弹幕输入“爆竹”，炸他一脸灰。Chat BANG to pop a firecracker.">爆竹<span>BANG</span></button><button data-word="地震" title="弹幕输入“地震”，地裂开，他掉进深渊。Chat QUAKE to split the ground.">地震<span>QUAKE</span></button><button data-word="跳跃" title="弹幕输入“跳跃”，落地震裂广场。Chat JUMP to crack the ice.">跳跃<span>JUMP</span></button><button data-word="泡泡糖" title="弹幕输入“泡泡糖”，吹破大泡泡。Chat BUBBLE to pop the gum.">泡泡糖<span>BUBBLE</span></button><button data-word="冰雹" title="弹幕输入“冰雹”，砸得他抱头蹲下。Chat HAIL for a hailstorm.">冰雹<span>HAIL</span></button><button data-word="闪电" title="弹幕输入“闪电”，劈出一身黑灰。Chat ZAP to zap Santa.">闪电<span>ZAP</span></button><button data-word="驯鹿冲刺" title="弹幕输入“驯鹿冲刺”，拖着他转三圈再甩开。Chat RUSH for a reindeer dash.">驯鹿冲刺<span>RUSH</span></button><button data-word="爆米花" title="弹幕输入“爆米花”，爆米花从天而降。Chat POPCORN to bury Santa.">爆米花<span>POPCORN</span></button><button data-word="打滑" title="弹幕输入“打滑”，刹不住，仰面摔倒。Chat SLIP to skate on ice.">打滑<span>SLIP</span></button><button data-word="敲钟" title="弹幕输入“敲钟”，大钟扣住他。Chat BELL to trap Santa.">敲钟<span>BELL</span></button><button data-word="雪崩" title="弹幕输入“雪崩”，让雪浪淹没他。Chat AVALANCHE for a snow wave.">雪崩<span>AVALANCHE</span></button><button data-word="狂风" title="弹幕输入“狂风”，吹跑圣诞外套。Chat GUST to blow Santa away.">狂风<span>GUST</span></button><button data-word="礼物堆" title="弹幕输入“礼物堆”，礼盒压垮他。Chat STACK to pile up gifts.">礼物堆<span>STACK</span></button><button data-word="奶油" title="弹幕输入“奶油”，送他一脸奶油。Chat PIE to throw a pie.">奶油<span>PIE</span></button><button data-word="磁铁" title="弹幕输入“磁铁”，吸住他的腰带。Chat MAGNET to yank his belt.">磁铁<span>MAGNET</span></button><button data-word="弹飞" title="弹幕输入“弹飞”，踩中弹簧飞上天。Chat LAUNCH to launch Santa.">弹飞<span>LAUNCH</span></button><button data-word="喷嚏" title="弹幕输入“喷嚏”，喷嚏吹飞礼盒和小鹿。Chat ACHOO to make him sneeze.">喷嚏<span>ACHOO</span></button><button data-word="静电" title="弹幕输入“静电”，电得胡子炸开。Chat STATIC for a fuzzy beard.">静电<span>STATIC</span></button><button data-word="糖浆" title="弹幕输入“糖浆”，黏住两只靴子。Chat STICKY to glue his boots.">糖浆<span>STICKY</span></button><button data-word="砸屏" title="弹幕输入“砸屏”，连躲两颗雪球，玻璃接连碎裂。Chat SMASH to crack the glass.">砸屏<span>SMASH</span></button><button data-word="大雪球" title="弹幕输入“大雪球”，卷着他打滚。Chat SNOWBALL to roll Santa up.">大雪球<span>SNOWBALL</span></button></div></section>
-<section><h2>模拟送礼 · 六种效果</h2>
+<div class="row" id="party"><button id="five">模拟 5 人同时开盒</button><button id="fifty">模拟 50 人助力</button></div></section>
+<section><h2>弹幕口令<span class="caption">点击发送 · 悬停看动作说明</span></h2><form class="row"><input id="msg" maxlength="15" value="下雪" aria-label="弹幕"><button id="send" type="submit">发送弹幕</button></form><div id="chips"><button data-word="下雪" title="弹幕输入“下雪”，大雪扑面。Chat SNOW for a snow squall.">下雪<span>SNOW</span></button><button data-word="撞屏" title="弹幕输入“撞屏”，让他一头撞上玻璃。Chat SPLAT to squish Santa.">撞屏<span>SPLAT</span></button><button data-word="爆竹" title="弹幕输入“爆竹”，炸他一脸灰。Chat BANG to pop a firecracker.">爆竹<span>BANG</span></button><button data-word="地震" title="弹幕输入“地震”，地裂开，他掉进深渊。Chat QUAKE to split the ground.">地震<span>QUAKE</span></button><button data-word="跳跃" title="弹幕输入“跳跃”，落地震裂广场。Chat JUMP to crack the ice.">跳跃<span>JUMP</span></button><button data-word="泡泡糖" title="弹幕输入“泡泡糖”，吹破大泡泡。Chat BUBBLE to pop the gum.">泡泡糖<span>BUBBLE</span></button><button data-word="冰雹" title="弹幕输入“冰雹”，砸得他抱头蹲下。Chat HAIL for a hailstorm.">冰雹<span>HAIL</span></button><button data-word="闪电" title="弹幕输入“闪电”，劈出一身黑灰。Chat ZAP to zap Santa.">闪电<span>ZAP</span></button><button data-word="驯鹿冲刺" title="弹幕输入“驯鹿冲刺”，拖着他转三圈再甩开。Chat RUSH for a reindeer dash.">驯鹿冲刺<span>RUSH</span></button><button data-word="爆米花" title="弹幕输入“爆米花”，爆米花从天而降。Chat POPCORN to bury Santa.">爆米花<span>POPCORN</span></button><button data-word="打滑" title="弹幕输入“打滑”，刹不住，仰面摔倒。Chat SLIP to skate on ice.">打滑<span>SLIP</span></button><button data-word="敲钟" title="弹幕输入“敲钟”，大钟扣住他。Chat BELL to trap Santa.">敲钟<span>BELL</span></button><button data-word="雪崩" title="弹幕输入“雪崩”，让雪浪淹没他。Chat AVALANCHE for a snow wave.">雪崩<span>AVALANCHE</span></button><button data-word="狂风" title="弹幕输入“狂风”，吹跑圣诞外套。Chat GUST to blow Santa away.">狂风<span>GUST</span></button><button data-word="礼物堆" title="弹幕输入“礼物堆”，礼盒压垮他。Chat STACK to pile up gifts.">礼物堆<span>STACK</span></button><button data-word="奶油" title="弹幕输入“奶油”，送他一脸奶油。Chat PIE to throw a pie.">奶油<span>PIE</span></button><button data-word="磁铁" title="弹幕输入“磁铁”，吸住他的腰带。Chat MAGNET to yank his belt.">磁铁<span>MAGNET</span></button><button data-word="弹飞" title="弹幕输入“弹飞”，踩中弹簧飞上天。Chat LAUNCH to launch Santa.">弹飞<span>LAUNCH</span></button><button data-word="喷嚏" title="弹幕输入“喷嚏”，喷嚏吹飞礼盒和小鹿。Chat ACHOO to make him sneeze.">喷嚏<span>ACHOO</span></button><button data-word="静电" title="弹幕输入“静电”，电得胡子炸开。Chat STATIC for a fuzzy beard.">静电<span>STATIC</span></button><button data-word="糖浆" title="弹幕输入“糖浆”，黏住两只靴子。Chat STICKY to glue his boots.">糖浆<span>STICKY</span></button><button data-word="砸屏" title="弹幕输入“砸屏”，连躲五颗雪球，玻璃接连碎裂。Chat SMASH to crack the glass.">砸屏<span>SMASH</span></button><button data-word="大雪球" title="弹幕输入“大雪球”，卷着他打滚。Chat SNOWBALL to roll Santa up.">大雪球<span>SNOWBALL</span></button></div></section>
+<section id="giftStage"><h2>模拟送礼 · 十三种效果</h2>
 <div class="row"><button data-spell="fly">重力反转</button><button data-spell="storm">暴雪龙卷</button><button data-spell="spring">连弹摔坐</button></div>
 <div class="row" style="margin-top:8px"><button data-spell="rocket">烟花冲天</button><button data-spell="ice">冰封炸裂</button><button data-spell="meteor">陨石重击</button></div>
+<div class="row" style="margin-top:8px"><button data-spell="volcano">火山爆发</button><button data-spell="void">黑洞吞噬</button><button data-spell="duel">冰火交锋</button></div>
+<div class="row" style="margin-top:8px"><button data-spell="giant">巨人降临</button></div>
+<div class="row" style="margin-top:8px"><button data-spell="pulse">宇宙冲击波</button><button data-spell="armor">机甲觉醒</button><button data-spell="blocks">方块散架</button></div>
 <button id="rescue" style="width:100%;margin-top:12px;background:#176159;color:white">立即救援 · 让圣诞老人恢复正常</button></section>
 <section><h2>游戏控制</h2><div id="tools"></div><details><summary>？　操作说明与快捷键</summary><p>快捷键在游戏窗口中生效。C 首次开启需允许相机。窗口默认置顶，按 T 可取消或恢复。H 隐藏底部提示。R 清空本局。F、J、V 切换特写，再点一次返回。P、G 演示动作。按数字 1、2、3、9、0 和 B 测试六种礼物，4 救援，5 爆竹、6 下雪、7 跳跃、8 个人点赞 +5。游戏不显示摄像头原始画面。</p></details><p id="readout"></p>
 <button type="button" id="pickWindow" class="share">在网页中预览游戏</button><small id="tip">可选。仅选择 圣诞老人手忙脚乱 游戏窗口，无需共享整个屏幕。</small>
 </section><output aria-live="polite"></output><p>仅在本机模拟互动。动作密集时会排队，点“立即救援”可解除失控。</p></main>
 <script>
-const $=s=>document.querySelector(s),cv=$('canvas'),ctx=cv.getContext('2d'),result=$('output');
-let custom=false;
-const labels={C:'摄像头',T:'置顶',D:'自动演示',H:'净屏',R:'清场',Tab:'横竖屏',L:'中英文',M:'静音',F:'面部特写',J:'手部特写',V:'侧视',G:'手势演示',P:'表情演示'};
-for(const [key,label] of Object.entries(labels)){
- const btn=document.createElement('button');btn.innerHTML='<kbd>'+key+'</kbd>'+label;btn.id='op'+key;
- btn.onclick=async()=>{btn.disabled=true;try{const r=await fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'control',key})});result.value=r.ok?'游戏已接收 · '+label:'未确认操作，请检查游戏';}catch{result.value='操控台已断开'}finally{btn.disabled=false;refresh()}};
- $('#tools').append(btn);
+const $=s=>document.querySelector(s),cv=$('#badge canvas'),result=$('output');
+const audience=new Map(),photos=new Map(),who=$('#who');
+const viewerName=()=>who.value.trim().replace(/^@+/,'');
+let changeTimer,uploadToken=0;
+const labels={C:'摄像头',T:'置顶',D:'自动演示',H:'净屏',R:'清场',Tab:'横竖屏',L:'中英文',M:'静音',K:'圣诞换装',F:'面部特写',J:'手部特写',V:'侧视',G:'手势演示',P:'表情演示'};
+const themes={plaza:'圣诞广场',moon:'月球',ocean:'海底世界',mars:'火星',ancient:'侏罗纪',basalt:'火山海岸',airship:'云端飞艇'};
+for(const [key,label] of Object.entries({...themes,...labels})){
+ const btn=document.createElement('button');btn.innerHTML=themes[key]?label:'<kbd>'+key+'</kbd>'+label;btn.id='op'+key;
+ btn.onclick=async()=>{btn.disabled=true;try{const r=await fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'control',key})});result.value=r.ok?'游戏已接收 · '+label:r.status===409&&themes[key]?'请等当前礼物、回礼和排队动作播完再切换场景':'未确认操作，请检查游戏';}catch{result.value='操控台已断开'}finally{btn.disabled=false;refresh()}};
+ $(themes[key]?'#themes':'#tools').append(btn);
+}
+const cueBtns=[...document.querySelectorAll('[data-word]')];
+const giftBtns=[...document.querySelectorAll('[data-spell]')];
+const originals=[...cueBtns,...giftBtns].map(b=>[b.firstChild.nodeValue,b.title,b.querySelector('span')?.textContent]);
+const help=$('#tools').nextElementSibling.querySelector('p'),standardHelp=help.textContent;
+let onMoon=false,sheet;
+async function syncTheme(moon){
+ if(moon===onMoon)return;
+ if(moon&&!sheet){
+  const response=await fetch('/lunar',{cache:'no-store'});
+  if(!response.ok)throw Error();
+  const rows=(await response.text()).trim().split(/\r?\n/).map(s=>s.split('|'));
+  sheet={chat:rows.filter(a=>/^\d+$/.test(a[0])&&a[0]!=='3'),gift:new Map(rows.map(a=>[a[0],a]))};
+ }
+ const keepDefault=$('#msg').value===cueBtns[0].dataset.word;
+ [...cueBtns,...giftBtns].forEach((b,j)=>{
+  const chat=j<cueBtns.length;
+  let [cn,title,en]=originals[j];
+  const entry=moon&&(chat?sheet.chat[j]:sheet.gift.get(b.dataset.spell));
+  b.style.display=moon&&!entry?'none':'';
+  if(moon&&!entry)return;
+  if(moon){
+   [,cn,en,title]=entry;
+  }
+  b.firstChild.nodeValue=cn;b.title=title;
+  if(chat){b.dataset.word=cn;b.querySelector('span').textContent=en}
+ });
+ giftBtns.forEach(b=>{b.parentElement.style.display=[...b.parentElement.children].every(x=>x.style.display==='none')?'none':''});
+ if(keepDefault)$('#msg').value=cueBtns[0].dataset.word;
+ $('#giftStage h2').textContent=moon?'模拟送礼 · 月球四种效果':'模拟送礼 · 十三种效果';
+ $('#five').textContent=moon?'模拟 5 人开月球礼盒':'模拟 5 人同时开盒';
+ $('#fifty').textContent=moon?'模拟 50 人点亮地球':'模拟 50 人助力';
+ $('#mine').previousElementSibling.firstChild.nodeValue=moon?'每 5 赞开月球礼盒':'每 5 赞开礼盒';
+ $('#all').previousElementSibling.firstChild.nodeValue=moon?'全场点亮地球':'全场礼物雨';
+ $('#rescue').textContent=moon?'紧急返航 · 立即救援':'立即救援 · 让圣诞老人恢复正常';
+ help.textContent=moon?standardHelp.replace('1、2、3、9、0 和 B 测试六种礼物','1、2、3、9 测试四种月球礼物').replace('5 爆竹、6 下雪、7 跳跃','5 月震、6 流星雨、7 地球遮日'):standardHelp;
+ document.body.classList.toggle('moon',moon);onMoon=moon;
 }
 const launcher=$('#launch');
-let pending=0,connected=false,checking=false;
+let pending=0,connected=false,checking=false,viewerChanged=false;
 function setConnection(online){
  connected=online;
  if(online)pending=0;
@@ -94,7 +156,7 @@ function setConnection(online){
  launcher.disabled=waiting;
  launcher.textContent=waiting?'启动中…':online?'显示游戏':'启动游戏';
  launcher.toggleAttribute('data-ready',online);
- document.querySelectorAll('#chips button,#send,#rescue,#like,#full,#boost,[data-spell],#tools button').forEach(b=>b.disabled=!online);
+ document.querySelectorAll('#chips button,#send,#rescue,#like,#full,#boost,#five,#fifty,[data-spell],#themes button,#tools button').forEach(b=>b.disabled=!online);
 }
 setConnection(false);
 launcher.onclick=async()=>{
@@ -113,37 +175,91 @@ async function refresh(){
 
  try{
  const r=await fetch('/status',{cache:'no-store'});if(!r.ok)throw Error();
- const a=(await r.text()).split('|');if(a.length!==10)throw Error();
+ const a=(await r.text()).split('|');if(a.length!==11)throw Error();
  const edition=await (await fetch('/edition',{cache:'no-store'})).text();
  if(edition!=='winter/'+a[0]){mismatch=true;throw Error()}
+ await syncTheme(a[10]==='moon');
  const name=$('#who').value.trim().replace(/^@+/,'');
  const reading=await fetch('/progress?name='+encodeURIComponent(name),{cache:'no-store'});
  const p=(await reading.text()).split('|').map(Number);
  if(!reading.ok||p.length!==4||p.some(n=>!Number.isFinite(n)))throw Error();
  if(name!==$('#who').value.trim().replace(/^@+/,''))return;
  $('#solo').textContent=p[0]+' / 5';$('#mine').value=p[0];$('#group').textContent=p[1]+' / 50';$('#all').value=p[1];
- $('#queue').textContent=['每满一轮可再次触发','正在送出专属礼盒','全场礼物雨进行中','双重庆典中'][p[3]]+(p[2]?' · 待播放 '+p[2]:'');
+ $('#queue').textContent=['每满一轮可再次触发',onMoon?'月球礼盒开启中':'正在送出专属礼盒',onMoon?'正在点亮地球':'全场礼物雨进行中','双重庆典中'][p[3]]+(p[2]?' · 待播放 '+p[2]:'');
  if(pending)result.value='游戏已连接，可以开始互动了';
  setConnection(true);
  $('#connection').textContent='已连接　'+a[0]+'　·　'+a[1]+' 帧/秒　·　'+a[4]+(a[5].includes('待播放')?'　·　'+a[5].split(' · ')[1]:'');
- $('#readout').textContent=a.slice(5).join(' · ')+' '+a[3];
+ for(const key of Object.keys(themes))$('#op'+key).setAttribute('aria-pressed',String(a[10]===key));
+ $('#readout').textContent=a.slice(5,10).join(' · ')+' '+a[3];
  $('#opC').textContent=a[2];
  for(const [key,idx,val] of [['T',6,'已置顶'],['D',5,'演示中'],['M',9,'静音'],['H',7,'净屏']])$('#op'+key).classList.toggle('active',a[idx]===val)
  }catch(e){
  dead=e.name==='TypeError';setConnection(false);
- $('#connection').textContent=dead?'操控台已断开，请双击「打开操控台」':mismatch?'检测到旧版游戏，请先退出旧版':Date.now()<pending?'正在等待《圣诞老人手忙脚乱》连接…':'游戏未运行，点击右上角「启动游戏」';$('#readout').textContent='';$('#solo').textContent='— / 5';$('#group').textContent='— / 50';$('#mine').value=$('#all').value=0;$('#queue').textContent='等待游戏连接';}finally{checking=false}
+ $('#connection').textContent=dead?'操控台已断开，请双击「打开操控台」':mismatch?'检测到旧版游戏，请先退出旧版':Date.now()<pending?'正在等待《圣诞老人手忙脚乱》连接…':'游戏未运行，点击右上角「启动游戏」';$('#readout').textContent='';$('#solo').textContent='— / 5';$('#group').textContent='— / 50';$('#mine').value=$('#all').value=0;$('#queue').textContent='等待游戏连接';}finally{checking=false;if(viewerChanged){viewerChanged=false;refresh()}}
 }
 refresh();setInterval(refresh,1100);
-function draw(){if(custom)return;ctx.fillStyle='#2a6070';ctx.fillRect(0,0,80,80);ctx.fillStyle='#ffe7a3';ctx.font='bold 40px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(Array.from($('#who').value.replace(/^@/,'').trim())[0]||'✦',40,40)}
-let changeTimer;draw();$('#who').oninput=()=>{custom=false;draw();clearTimeout(changeTimer);changeTimer=setTimeout(refresh,180)};$('#badge').onclick=$('#choose').onclick=()=>$('#file').click();
+function portrait(canvas,name,icon,bg){
+ const c=canvas.getContext('2d');
+ c.clearRect(0,0,80,80);
+ if(photos.has(name)){c.drawImage(photos.get(name),0,0);return}
+ c.fillStyle=bg||'#2a6070';c.fillRect(0,0,80,80);c.fillStyle='#ffe7a3';
+ c.font=icon?'52px system-ui':'bold 40px system-ui';c.textAlign='center';c.textBaseline='middle';
+ c.fillText(icon||Array.from(name)[0]||'✦',40,42);
+}
+function draw(){
+ const name=viewerName();
+ for(const [key,profile] of audience)profile.btn.setAttribute('aria-pressed',String(key===name));
+ const active=audience.get(name);
+ portrait(cv,name,active?.icon,active?.bg);
+}
+function changeViewer(instant){
+ ++uploadToken;draw();clearTimeout(changeTimer);
+ $('#solo').textContent='— / 5';$('#mine').value=0;
+ if(instant){if(checking)viewerChanged=true;else refresh()}else changeTimer=setTimeout(refresh,180);
+}
+for(const [name,icon,bg] of [['北极光','🦌','#295870'],['小雪团','⛄','#387492'],['松果','🐿️','#994c42'],['柚子','🍊','#705139'],['企鹅仔','🐧','#435c92'],['团团','🐼','#23705d']]){
+ const btn=document.createElement('button'),thumb=document.createElement('canvas');
+ thumb.width=thumb.height=80;thumb.setAttribute('aria-hidden','true');
+ portrait(thumb,name,icon,bg);btn.append(thumb,name);btn.type='button';
+ btn.onclick=()=>{who.value=name;changeViewer(true)};
+ audience.set(name,{btn,thumb,icon,bg});$('#audience').append(btn);
+}
+draw();who.oninput=()=>changeViewer(false);
+$('#badge').onclick=$('#choose').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{
- let f=e.target.files[0];if(!f)return;
- try{let img=await createImageBitmap(f);let w=img.width,h=img.height,r=Math.min(w,h);ctx.clearRect(0,0,80,80);ctx.drawImage(img,(w-r)/2,(h-r)/2,r,r,0,0,80,80);custom=true;img.close()}catch(err){result.value='请选择有效图片'}
+ const file=e.target.files[0],name=viewerName(),token=++uploadToken;
+ if(!file)return;e.target.value='';
+ if(!name){result.value='请先填写昵称';return}
+ try{
+  const img=await createImageBitmap(file);
+  if(token!==uploadToken){img.close();return}
+  const w=img.width,h=img.height,r=Math.min(w,h),pic=document.createElement('canvas');
+  pic.width=pic.height=80;pic.getContext('2d').drawImage(img,(w-r)/2,(h-r)/2,r,r,0,0,80,80);img.close();
+  photos.set(name,pic);
+  if(audience.has(name))portrait(audience.get(name).thumb,name);
+  draw();
+ }catch{result.value='请选择有效图片'}
 };
+// Keep the entire UTF-8 event below the Mac loopback UDP datagram limit.
+// Preserve the original canvas. Only downsample the transmitted copy if needed.
+function portraitPacket(original){
+ let png=original.toDataURL('image/png').split(',')[1];
+ if(png.length<=8500)return png;
+ const copy=document.createElement('canvas');
+ for(const size of [64,52,44,38]){
+  copy.width=copy.height=size;
+  const ctx=copy.getContext('2d');
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(original,0,0,size,size);
+  png=copy.toDataURL('image/png').split(',')[1];
+  if(png.length<=8500)break;
+ }
+ return png;
+}
 async function cast(type,label,data={}){
  if(!connected){result.value="请先启动游戏";return}
  let name=$('#who').value.trim().replace(/^@+/,'');if(!name&&data.name!=='' ){result.value='请填写昵称';return}
- let avatar=data.name===''?'':cv.toDataURL('image/png').split(',')[1];
+ let avatar=data.name===''?'':portraitPacket(cv);
  try{
  let r=await fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,type,avatar,...data})});
  result.value=r.ok?'游戏已接收　'+(data.name===''?'':('@'+name+' · '))+label:'游戏未确认，请检查连接。';
@@ -155,6 +271,37 @@ $('#rescue').onclick=()=>cast('chat','立即救援',{message:'救援'});
 $('form').onsubmit=e=>{e.preventDefault();let message=$('#msg').value.trim();if(message)cast('chat',message,{message})};
 $('#like').onclick=()=>cast('like','点赞 +1',{count:1});$('#full').onclick=()=>cast('like','点赞 +5',{count:5});
 $('#boost').onclick=()=>cast('like','全场助力 +45',{name:'',count:45});
+let simulating=false;
+async function crowd(total){
+ if(!connected||simulating)return;
+ simulating=true;
+ const people=[...audience],pic=document.createElement('canvas');
+ pic.width=pic.height=80;
+ const batch=total===50?'fan:'+Date.now().toString(36).slice(-6):'group5';
+ const guests=[
+  '可可熊','月亮睡不着','阿旺','奶糖兔','狐狸等风','考拉爱旅行','虎仔','狮子座小七','牛奶加冰','桃子汽水',
+  '蛙蛙','糖果里的星星','小蜜蜂','蓝蝶','猫头鹰先生','晚安小鸡','鲸落','海豚在看海','小鱼游呀游','丸子',
+  '豆豆','蟹老板','海豹团子','山间有风','花生酱','栗子','叽叽喳喳','鸭梨多多','南湖的白天鹅','彩虹糖',
+  '小瓢虫','龙','星野','Moon酱','苹果树下','草莓奶昔','樱桃小公主','西瓜冰','奇异果','牛油果吐司',
+  '蜜桃','棒棒糖','圣诞快乐呀','礼物派送员'
+ ];
+ const icons=Array.from('🦌⛄🐿🍊🐧🐼🐻🐱🐶🐰🦊🐨🐯🦁🐮🐷🐸🦄🐝🦋🦉🐥🐳🐬🐠🐙🐢🦀🦭🐵🐹🦔🐤🦆🦢🦜🐞🐲🌟🌙🍎🍓🍒🍉🥝🥑🍑🍭🎄🎁');
+ let sent=0;
+ async function member(j){
+  const [name,p]=people[j]||[guests[j-people.length],{icon:icons[j],bg:'hsl('+((j*137)%360)+' 55% 34%)'}];
+  portrait(pic,name,p.icon,p.bg);
+  const avatar=portraitPacket(pic);
+  const response=await fetch('/event',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'like',name,avatar,spell:batch,count:total===5?5:1})});
+  if(response.ok)sent++;
+ }
+ try{
+  for(let i=0;i<total;i+=5)await Promise.all(Array.from({length:5},(_,k)=>member(i+k)));
+ }finally{
+  result.value='已收到 '+sent+' / '+total+' 位模拟观众的点赞';
+  simulating=false;refresh();
+ }
+}
+$('#five').onclick=()=>crowd(5);$('#fifty').onclick=()=>crowd(50);
 const video=document.querySelector('video'),pick=$('#pickWindow'),tip=$('#tip');
 function endPreview(){
  const stream=video.srcObject;video.srcObject=null;

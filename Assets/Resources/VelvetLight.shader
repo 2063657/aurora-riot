@@ -20,7 +20,7 @@ Shader "North/VelvetLight" {
  #pragma target 3.0
  #include "UnityCG.cginc"
  sampler2D _MainTex,_Weave;
- float4 _BellPlane;float _Fabric,_LooseCollar,_Metal,_DeepPit,_CreamAge;
+ float _Lunar;float _Workshop;float _Now;float _Giant;float4 _SpillLight;float4 _Spectacle;float4 _BellPlane;float _Fabric,_LooseCollar,_Metal,_DeepPit,_CreamAge;
  float _PlazaRime;float4 _Tint, _Weather, _Stain, _BrowXYZ;
  struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 w:TEXCOORD1; float3 n:TEXCOORD2; float4 t:TEXCOORD3; float2 sock:TEXCOORD4;float3 rest:TEXCOORD5;};
  float4 _Costume,_SockGain;
@@ -79,10 +79,28 @@ Shader "North/VelvetLight" {
     }
     v.vertex=mul(unity_WorldToObject,float4(o.w,1));
  }
+ if(_Spectacle.z>.0001){
+    float x=o.w.x-_Spectacle.y;
+    float film=sin(x*31.+o.w.z*24.+_Now*4.)*.5+.5;
+    // Preserve the complete ice silhouette. Only the hot side flows
+    // into the pool, and the solidification front rises from the boots.
+    float side=smoothstep(-.009,.022,x);
+    float amount=saturate(_Spectacle.z*(1.0+.23*(film-.5)*(1.-_Spectacle.z)))*side;
+    float height=max(0.,o.w.y-.028);
+    float level=2.47*(1.-amount);
+    float settled=smoothstep(.0,.08,height-level);
+    float liquid=min(height,level)+.012*film*settled;
+    o.w.y=.028+liquid;
+    o.w.x+=amount*(.053+.10*settled+.042*film+.063*height);
+    o.w.z+=amount*(.67*o.w.z-.076*height);
+    o.n=normalize(lerp(o.n,float3(0,1,0),settled*amount*.86));
+    v.vertex=mul(unity_WorldToObject,float4(o.w,1));
+ }
  o.pos=UnityObjectToClipPos(v.vertex);
  o.t=float4(UnityObjectToWorldDir(v.tangent.xyz),v.tangent.w*unity_WorldTransformParams.w);return o;
  }
  // Local to the avatar material. Sample in UV space so the dirt sticks to the cloth when it moves.
+ #include "Ambient.cginc"
  half4 finishSuit(float3 lit,V i,float3 n,float3 v) {
     if(_Fabric>.5 && _Costume.z>.003){
         float3 h=mul((float3x3)_HeadFrame,i.w-_BrowXYZ.xyz);
@@ -102,11 +120,24 @@ Shader "North/VelvetLight" {
         // Preserve eye contrast and a little warmth under the soot.
         coal+=lit*(.065+.22*face+.52*eyes)+float3(.17,.083,.044)*edge;
         coal+=float3(.18,.24,.31)*edge;
+        // Impact carbon coats the white fur and metal too. Use the relief of
+        // the weave for contrast instead of carrying the red albedo through.
+        float diffuse=saturate(dot(n,normalize(float3(-.65,.88,-.57))));
+        float3 carbon=float3(.78,.85,1.)*(.009+.019*value+.037*diffuse+.012*grain+.009*detail);
+        // Lift highlights on ash without losing the black silhouette.
+        float beard=(1.-smoothstep(.32,.49,length(head.xy-float2(0,.01))))*(1.-smoothstep(-.19,-.024,head.z));
+        carbon+=float3(.129,.161,.202)*edge+.051*face;
+        carbon+=float3(.91,.94,1.)*(.058*diffuse+.038*grain+.057*beard*value);
+        carbon+=lit*(.028+.18*face);
+        carbon=lerp(carbon,lit,saturate(eyes*.92));
+        coal=lerp(coal,carbon,_Stain.w);
         lit=lerp(lit,coal,saturate(charred*(.86+.18*grain+.14*detail)));
         float top=smoothstep(-.25,.12,n.y+.32*detail+.17*grain-.38);
         float shoulders=smoothstep(-.43,-.12,head.y);
         float crown=smoothstep(.24,.39,head.y);
         float snowMask=shoulders*max(top,saturate(crown*.81+.1*grain));
+        float packed=saturate(_Stain.y-1.);
+        snowMask=max(snowMask,packed*saturate(.56+.41*top+.32*detail+.18*grain)*(1.-.91*face));
         float3 white=float3(.72,.86,1)*(.76+.20*grain+.15*detail+.18*n.y);
         lit=lerp(lit,white,snowMask*frost);
     }
@@ -114,6 +145,28 @@ Shader "North/VelvetLight" {
         float glaze=saturate(.39+.56*n.y+.34*pow(1.-saturate(dot(n,v)),2));
         lit=lerp(lit,lit*.48+float3(.44,.73,.96),glaze*_PlazaRime);
     }
+    float bounceLight=pow(1.-saturate(abs(dot(n,v))),2.);
+    lit+=_SpillLight.x*float3(.55,.137,.026)*(.51*saturate(-n.y)+bounceLight);
+    lit+=_SpillLight.y*float3(.08,.28,.46)*bounceLight;
+    if(_Fabric>.5 && _Spectacle.x>0){
+        float seam=smoothstep(-.014,.014,i.w.x-_Spectacle.y);
+        float refrozen=smoothstep(0.,.14,_Spectacle.w)*(1.-smoothstep(-.1,.13,i.w.y-2.47*_Spectacle.w));
+        float crystal=frac(sin(dot(floor(i.uv*700.),float2(24.5,79.2)))*8453.);
+        float frost=pow(1.-abs(dot(n,v)),2.);
+        float3 ice=lit*.31+float3(.19,.54,.82)*(.69+frost+.21*crystal+.19*n.y);
+        float2 st=i.w.xy+float2(.21,-.32)*i.w.z;
+        float2 veins=abs(frac(float2(st.x*4.9+st.y*3.2,st.y*6.-st.x*1.9)+sin(st.yx*13.)*.24+sin(st.xy*39.)*.071)-.5);
+        ice+=float3(.55,.81,.93)*pow(1.-min(veins.x,veins.y),67.)*.46;
+        float3 ash=lit*.51+float3(.117,.049,.027)*crystal+float3(.94,.22,.04)*frost;
+        ash+=float3(.72,.18,.017)*saturate(.43+.27*sin(i.w.y*18.-_Now*9.)+.38*n.x);
+        float drip=sin(st.x*55.+.7*sin(st.y*8.+_Now*6.));
+        ash+=float3(.72,.36,.047)*_Spectacle.z*smoothstep(.73,.99,drip);
+        ice+=float3(.28,.34,.49)*_Spectacle.z*frost;
+        float frostEdge=1.-smoothstep(.0,.092,abs(i.w.y-2.47*_Spectacle.w));
+        ice+=float3(.51,.89,1.)*frostEdge*seam*refrozen;
+        lit=lerp(lit,lerp(ice,ash,seam*(1.-refrozen)),_Spectacle.x);
+    }
+
     if(_Fabric>.5 && _DeepPit>.5){
         clip(i.w.y+.71);
         lit*=.09+.91*smoothstep(-.58,.19,i.w.y);
@@ -145,9 +198,17 @@ Shader "North/VelvetLight" {
         cream+=.20*exp(-abs(rim+.012)*285.)+.099*pow(saturate(dot(n,normalize(float3(-.38,.62,-.85)))),15.);
         lit=lerp(lit,cream,wet*(1-smoothstep(-.004,.001,rim)));
     }
-    return half4(lit,1);
+    if(_Giant>.5)lit=lerp(lit,float3(.34,.53,.77),.045*smoothstep(4.,16.,i.w.z));
+    return half4(scenicLight(lit,i.w,n),1);
  }
  half4 frag(V i):SV_Target {
+ // Triangles crossing the freeze line must not stretch down to the pool.
+ if(_Spectacle.z>.0001 && i.w.x>_Spectacle.y+.003){
+    float d=i.w.x-_Spectacle.y;
+    float ceiling=.068+2.47*(1.-_Spectacle.z);
+    float drop=(.032*sin(47*d+18*i.w.z+_Now*4.)+.022*cos(16*d))*sin(3.14159*_Spectacle.z);
+    clip(ceiling+drop-i.w.y);
+ }
  if(_Fabric>.5&&_BellPlane.y>.1)clip(-dot(_BellPlane,float4(i.w,1)));
  if(_Fabric>.5&&_Costume.z>.001){
     float3 h=mul((float3x3)_HeadFrame,i.w-_BrowXYZ.xyz);
@@ -161,7 +222,27 @@ Shader "North/VelvetLight" {
  }
  float3 v=normalize(_WorldSpaceCameraPos-i.w);
  float3 key=normalize(float3(-.64,.96,-.86)),fill=normalize(float3(.83,.38,-.35));
+ if(_Lunar>.5){key=normalize(float3(.94,.88,-.45));fill=normalize(float3(-.72,.5,-.51));}
  float3 base=tex2D(_MainTex,i.uv).rgb*_Tint.rgb;
+ if(_Workshop>.5 && i.uv.x<1.5){
+    float cloth=smoothstep(.09,.28,base.r-max(base.b,base.g)*1.64);
+    float weave=.5+.5*cos(179.*i.uv.x)*cos(242.*i.uv.y);
+    float3 wool=base.r*float3(.026,.43,.245)*(.91+.14*weave);
+    float2 p=float2(abs(i.rest.x),i.rest.y);
+    if(i.rest.z<-.16 && p.y>.55 && p.y<1.37 && p.x<.27){
+        float hem=1.-smoothstep(.008,.013,abs(p.x-.063));
+        float clasp=1.-smoothstep(.018,.024,length(float2(p.x-.116,frac((p.y-.03)*8.)*.125-.0625)));
+        wool=lerp(wool,float3(.98,.62,.14)*(.64+.36*weave),max(clasp,hem));
+    }
+    base=lerp(base,wool,cloth);
+ }
+ if(_Giant>.5 && i.uv.x<1.5){
+    float velvet=smoothstep(.09,.28,base.r-max(base.b,base.g)*1.64);
+    float brocade=pow(.5+.5*cos(147.*i.uv.x)*cos(174.*i.uv.y),6.);
+    float3 blue=base.r*float3(.038,.33,.56)+brocade*float3(.19,.20,.085);
+    if(_Giant>1.5)blue=base.r*float3(.028,.44,.23)+brocade*float3(.28,.17,.05);
+    base=lerp(base,blue,velvet);
+ }
  // Thin collar triangles share space with the animated beard. Cut only
  // the red velvet remaining along that boundary when the coat is off.
  if(_LooseCollar>.5 && abs(i.rest.x)<.39 && i.rest.y>1.32 && i.rest.y<1.81
@@ -194,6 +275,7 @@ Shader "North/VelvetLight" {
  float nv=saturate(dot(n,v)); float rim=pow(1.-nv,3);
  float3 sky=float3(.14,.64,1.2)*_Weather.x+float3(.7,.28,1.1)*_Weather.y+float3(1,.36,.09)*_Weather.z+float3(.26,1,.59)*_Weather.w;
  float3 col=base*(float3(.44,.46,.56)+float3(.67,.61,.54)*saturate(dot(n,key)*.85+.15)+float3(.21,.17,.14)*saturate(dot(n,fill)));
+ if(_Lunar>.5)col=base*(float3(.34,.39,.5)+float3(.8,.785,.75)*saturate(dot(n,key)*1.2)+float3(.18,.22,.25)*saturate(dot(n,fill)));
  float sp=pow(saturate(dot(n,normalize(key+v))),35);
  col+=.07*sp+rim*(.25+.31*saturate(n.y))*(lerp(float3(.55,.84,1),float3(1,.65,.24),saturate(n.x*4))+.33*sky);
  col+=sky*(.036+.087*saturate(-n.y))*base;

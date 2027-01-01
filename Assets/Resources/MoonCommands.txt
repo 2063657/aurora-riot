@@ -1,0 +1,12 @@
+31|月震|QUAKE|地层错动，余震把人颠翻|to shake the lunar crust
+1|流星雨|METEORS|星火追到脚下，帽子遭殃|for a shower of falling rocks
+0|地球遮日|ECLIPSE|黑影逼近，原来是自己|for a lunar eclipse
+2|月岩滑坡|SLIDE|越跑越滑，倒栽进灰里|to outrun a rockslide
+41|环形山|RIM|冲过坑底，扒不住坑沿|to skate a crater rim
+30|踢月石|KICK|一脚踢远，绕场弹回|to kick a ricocheting rock
+3|紧急返航|SAVE|开启救援信标|to call for rescue
+storm|月尘暴|DUST FRONT|尘墙越过山脊，卷走圣诞老人|brave a wall of dust
+spring|月面飙车|RALLY|重车冲场，抓紧车尾|race a runaway hauler
+meteor|陨石撞击|BARRAGE|密集连炸，满脸焦灰|survive a meteor barrage
+giant|月背来客|HARE|巨兔踩出深坑，后腿一蹬把人踢飞|face a giant moon hare
+save|紧急返航|RETURN|恢复正常|return to base

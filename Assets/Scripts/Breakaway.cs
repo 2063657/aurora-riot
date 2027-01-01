@@ -4,76 +4,115 @@ using static UnityEngine.Mathf;
 using static Northlight.Art;
 namespace Northlight {
 sealed partial class Plaza {
-    // Each ribbon has a lit and a shadow bevel. Only a few radial
-    // fractures survive beyond the broken central patch.
+    // All lengths are relative to the viewport height. The UVs store
+    // the signed distance across the bevel, opacity and physical opening.
     static Mesh LensPanes(int seed=7419){
-        var v=new List<Vector3>();var uv=new List<Vector2>();var ids=new List<int>();
+        var v=new List<Vector3>();var uv=new List<Vector3>();var ids=new List<int>();
         var rng=new System.Random(seed);
         float R()=>(float)rng.NextDouble();
-        void Cut(Vector3 a,Vector3 b,float width,float opacity){
-            Vector3 n=Vector3.Cross(b-a,Vector3.forward).normalized*width;
+        void Cut(Vector3 a,Vector3 b,float w0,float w1,float opacity){
+            Vector3 axis=(b-a).normalized;
+            Vector3 n=Vector3.Cross(axis,Vector3.forward);
+            // A small overlap joins the shoulders at sharp bends.
+            a-=axis*(.29f*w0);b+=axis*(.29f*w1);
             int k=v.Count;
-            v.Add(a-n);v.Add(a+n);v.Add(b-n*.84f);v.Add(b+n*.84f);
-            uv.Add(new Vector2(-1,opacity));uv.Add(new Vector2(1,opacity));
-            uv.Add(new Vector2(-1,opacity*.88f));uv.Add(new Vector2(1,opacity*.88f));
+            v.Add(a-n*w0);v.Add(a+n*w0);v.Add(b-n*w1);v.Add(b+n*w1);
+            uv.Add(new Vector3(-1,opacity,w0));uv.Add(new Vector3(1,opacity,w0));
+            uv.Add(new Vector3(-1,opacity,w1));uv.Add(new Vector3(1,opacity,w1));
             ids.Add(k);ids.Add(k+1);ids.Add(k+2);ids.Add(k+2);ids.Add(k+1);ids.Add(k+3);
         }
-        const int N=33;
-        float[] radii={0,.006f,.013f,.021f,.032f,.048f,.071f,.102f,.15f,.22f,.34f,.54f,.78f};
-        var grid=new Vector3[N,radii.Length];var last=new int[N];
-        for(int i=0;i<N;i++){
-            last[i]=i%7==2?12:4+(int)(6*R());
-            float theta=i+.81f*R();
-            for(int j=1;j<=last[i];j++){
-                var b=grid[i,j]=CircleXY((theta+.18f*(R()-.5f))*2*PI/N)*radii[j]*(.86f+.28f*R());
-                var a=grid[i,j-1];
-                float w=(.00104f+.00121f*R())*(j<4?1.33f:j>8?.64f:1);
-                Cut(a,b,w,j<7?.96f:.71f);
-                if(R()<.29f)Cut(a,Vector3.Lerp(a,b,.73f)+CircleXY(theta)*.006f,w*.62f,.56f);
+        // Finer cracks fork only at a change in direction, then peter out.
+        void Fork(Vector3 start,float angle,float width,float length,int n){
+            Vector3 p=start;
+            for(int j=0;j<n;j++){
+                float u=(j+1f)/n;
+                angle+=.56f*(R()-.5f);
+                Vector3 q=p+CircleXY(angle)*(length/n*(.55f+.9f*R()));
+                float next=Lerp(width,.00036f,u);
+                Cut(p,q,width,next,.88f-.39f*u);
+                if(j==1&&n>3&&R()<.52f)
+                    Fork(q,angle+Sign(R()-.5f)*.57f,next*.67f,length*.42f,3);
+                p=q;width=next;
             }
         }
-        for(int j=1;j<=8;j++)for(int i=0;i<N;i++){
-            if(last[i]<j||R()<.18f+j*.048f)continue;
-            int n=1;while(n<5&&last[(i+n)%N]<j)n++;
-            if(n>=5)continue;
-            var a=grid[i,j];var b=grid[(i+n)%N,j];
-            var c=(a+b)*(.5f+.018f*R());
-            Cut(a,c,.0015f+R()*.0012f,.87f);Cut(c,b,.0017f,.91f);
-            if(R()<.35f)Cut(a,c*1.08f,.001f,.72f);
+        const int N=19;
+        float[] radius={0,.009f,.02f,.034f,.053f,.08f,.113f,.162f,.222f,.307f,.426f,.57f,.77f};
+        var nodes=new Vector3[N,radius.Length];var last=new int[N];
+        float axisOffset=R()*2*PI,stretch=.78f+.4f*R();
+        for(int i=0;i<N;i++){
+            bool main=i%3==1;
+            last[i]=main?10+(int)(R()*3):4+(int)(R()*4);
+            float angle=axisOffset+(i+.77f*R())*2*PI/N;
+            float width=main?.0037f+.00188f*R():.00094f+.00104f*R();
+            float previous=width;
+            for(int j=1;j<=last[i];j++){
+                float theta=angle+(R()-.5f)*(j<4?.12f:.102f);
+                Vector3 b=CircleXY(theta)*radius[j]*(.88f+.24f*R());
+                b.x*=stretch;nodes[i,j]=b;
+                Vector3 a=nodes[i,j-1];
+                float taper=1-Pow((float)j/last[i],1.45f);
+                float next=.00042f+taper*width*(.55f+.53f*R());
+                Cut(a,b,previous,next,main?.96f:.76f);
+                previous=next;
+                if(main&&j>2&&j<last[i]&&R()<.58f)
+                    Fork(b,theta+Sign(R()-.5f)*(.37f+.66f*R()),
+                         next*(.33f+.25f*R()),(.022f+.14f*R())*Min(1,j*.18f),3+(int)(R()*5));
+            }
         }
-        // Short crushed edges and glass needles inside the contact patch.
-        for(int i=0;i<142;i++){
-            float angle=R()*PI*2,r=.027f*Pow(R(),1.6f);
+        // Interrupted polygonal bridges around the crushed patch. Skip
+        // whole cells rather than drawing a uniform set of concentric rings.
+        for(int i=0;i<N;i++)for(int j=1;j<=6;j++){
+            int k=(i+1)%N;
+            if(last[i]<j||last[k]<j||R()<.12f+.115f*j)continue;
+            int to=j>1&&R()<.25f?j-1:j;
+            Vector3 a=nodes[i,j],b=nodes[k,to];
+            Vector3 m=Vector3.Lerp(a,b,.24f+.42f*R())*(.86f+.22f*R());
+            float width=.00067f+.00084f*R();
+            Cut(a,m,width,.67f*width,.8f);
+            Cut(m,b,.67f*width,.89f*width,.79f);
+        }
+        for(int i=0;i<123;i++){
+            float angle=R()*PI*2,r=.023f*Pow(R(),1.38f);
             Vector3 tip=CircleXY(angle)*r;
-            Cut(tip,tip+CircleXY(angle+1.84f*(R()-.5f))*(.002f+R()*.012f),.00051f+R()*.00136f,.59f+.36f*R());
+            Cut(tip,tip+CircleXY(angle+1.84f*(R()-.5f))*(.002f+R()*.011f),
+                .00051f+R()*.00135f,.00034f,.49f+.46f*R());
         }
         var mesh=new Mesh{name="Impact fracture bevels"};
         mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.SetTriangles(ids,0);return mesh;
     }
-    Transform secondPane;
-    Material secondGlass;
-    void SecondFracture(float age,float remaining){
-        secondPane.gameObject.SetActive(true);
-        float h=NoelHeight(.31f);
-        secondPane.localScale=Vector3.one*h*1.58f;
-        secondPane.localPosition=new Vector3(-.162f*cam.aspect*h,.023f*h,.309f);
-        secondPane.localRotation=Quaternion.Euler(0,0,-28);
-        secondGlass.SetFloat("_Strike",age);
-        secondGlass.SetColor("_Tint",Tint(Color.white,EaseFx(0,.39f,remaining)));
+    readonly Transform[] cracks=new Transform[5];
+    readonly Material[] panes=new Material[5];
+    static readonly Vector2[] contactUV={
+        new Vector2(.704f,.593f),new Vector2(.249f,.474f),new Vector2(.763f,.313f),
+        new Vector2(.317f,.717f),new Vector2(.55f,.42f)
+    };
+    void Fracture(int i,Vector2 point,float age,float size,float visibility,float extend){
+        if(age<0||visibility<=0)return;
+        float h=NoelHeight(.306f);
+        var shard=cracks[i];
+        shard.gameObject.SetActive(true);
+        shard.localPosition=P((point.x-.5f)*h*cam.aspect,(point.y-.5f)*h,.306f);
+        shard.localScale=Vector3.one*(h*size);
+        shard.localRotation=Quaternion.Euler(0,0,137.5f*i);
+        panes[i].SetFloat("_Strike",age);
+        panes[i].SetFloat("_Extent",extend);
+        panes[i].SetColor("_Tint",Tint(Color.white,visibility));
     }
-    void LensImpact(float sec,float end,bool face){
+    void GlassStage(){
+        cam.cullingMask=1<<8;
+        backdrop.SetFloat("_GlassOnly",1);
+    }
+    void LensImpact(float sec,float end){
         bool live=sec>=0&&sec<end;
         window.gameObject.SetActive(live);if(!live)return;
         float h=NoelHeight(.31f);
-        window.localScale=Vector3.one*h*(face?1.76f:1.91f);
-        float isolate=face?1:EaseFx(end-.03f,end-.48f,sec);
-        if(isolate>.6f)cam.cullingMask=1<<8;
-        backdrop.SetFloat("_GlassOnly",isolate);
-        window.localPosition=face?new Vector3((hitPrint.x-.5f)*cam.aspect*h,(hitPrint.y-.5f)*h,.31f):
-            new Vector3(h*.079f*cam.aspect,h*.106f,.31f);
+        window.localScale=Vector3.one*h*1.29f;
+        GlassStage();
+        window.localPosition=P((hitPrint.x-.5f)*cam.aspect*h,(hitPrint.y-.5f)*h,.31f);
         glass.SetFloat("_Strike",sec);
-        glass.SetFloat("_Face",face?1:0);
-        glass.SetColor("_Tint",Tint(Color.white,face?1:EaseFx(end,end-.39f,sec)));
+        glass.SetFloat("_Extent",.74f+.08f*glassCount);
+        if(glassCount>0)ShowBranches(Clamp01((end-sec)*5));
+        glass.SetFloat("_Face",1);
     }
 
     Transform horseshoe;
@@ -108,23 +147,26 @@ sealed partial class Plaza {
         horseshoe=Show("Polar Express • magnetic hoist",m.Finish("Enameled magnet"),SurfacePaint(Color.white,1));
         horseshoe.gameObject.SetActive(false);
     }
-    void MagneticPull(float now,Nicholas santa){
+    float MagneticPull(float now,Nicholas santa){
         float t=WinterAct.Get(36).Local(now-magnetAt);
+        if(Theme=="plaza"){
+            if(t>=1.422f&&t<1.92f)SurfaceSpray(new Vector3(0,.02f,-.41f),t-1.422f,1.05f);
+            if(t>=1.15f&&t<1.36f){
+                var centre=santa.Belt+P(0,0,-.38f);
+                float u=(t-1.15f)/.21f;
+                for(int i=0;i<27;i++){
+                    var dir=CircleXY(i*2.4f);
+                    lines.Line(centre+dir*(u*.67f),centre+dir*(.19f+u*.83f),.019f,Tint(i%3==0?Amber:Ice,1-u));
+                }
+            }
+        }
         bool live=t>=0&&t<1.53f;
-        horseshoe.gameObject.SetActive(live);if(!live)return;
+        horseshoe.gameObject.SetActive(live);if(!live)return 0;
         float enter=EaseFx(0,.34f,t),kick=EaseFx(1.18f,1.49f,t),buzz=EaseFx(.09f,.249f,t)*EaseFx(1.28f,1.146f,t);
         float shove=Nicholas.MagnetThrow(t);
         Vector3 c=new Vector3(.53f*Nicholas.MagnetSwing(t),2.78f+2.4f*(1-enter)+3*kick+.18f*shove+.041f*Sin(45*t)*buzz,1.44f+.83f*shove);
         horseshoe.SetPositionAndRotation(c,Quaternion.Euler(8,14*Sin(7*t),-28*(1-enter)+13*Sin(17*t)*buzz+165*kick));
         horseshoe.localScale=Vector3.one*1.22f;
-        foreach(var item in stock){
-            if(item.kind!=1&&item.kind!=2)continue;
-            float pull=GateAt(t,.11f,.53f,1.165f,1.507f);
-            var sidePoint=horseshoe.TransformPoint(new Vector3(.46f*Sign(item.Position.x),-.72f,0));
-            item.model.position=Vector3.Lerp(item.Position,sidePoint,pull);
-            item.model.Rotate(0,0,360*pull);
-            item.contact.localScale*=1-pull;
-        }
         for(int side=-1;side<=1;side+=2){
             var pole=horseshoe.TransformPoint(new Vector3(.443f*side,-.56f,0));
             haze.Dot(pole,.79f,Tint(Ice,buzz*.82f));
@@ -141,6 +183,18 @@ sealed partial class Plaza {
             }
         }
         if(t>1.375f)haze.Dot(santa.Belt,.97f,Tint(Color.white,.24f));
+        return t<1.165f?StepAt(t,.11f,.53f):0;
+    }
+    void MagnetOrnament(FloorItem item,float pull,int index){
+        float side=Sign(item.offset.x);
+        bool star=item.kind==1;
+        var pole=horseshoe.TransformPoint(new Vector3((star?.30f:.56f)*side,-.72f,0));
+        var p=Vector3.Lerp(item.Position,pole,pull);
+        item.aloft=true;
+        item.airPosition=p;
+        item.velocity=new Vector3(side*(star?-.47f:.78f),-.46f,-1.55f-1.11f*SeedFx(index+4))*pull;
+        item.model.SetPositionAndRotation(p,item.rotation*Quaternion.Euler(0,0,360*pull));
+        item.Contact(p,p.y-item.Support(item.rotation));
     }
 }
 }

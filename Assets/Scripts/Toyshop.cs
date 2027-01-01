@@ -45,8 +45,10 @@ sealed partial class Plaza {
         // Individual gifts rotate through every design. When milestones coincide
         // no global delivery duplicates the named viewer's keepsake.
         if(tier!=2){
-            Pack(favour,personalGifts[soloCursor]);
-            soloCursor=(soloCursor+1)%personalGifts.Length;
+            for(int k=0;k<Max(1,fanSize);k++){
+                Pack(fanSize==0?favour:fan[k],personalGifts[soloCursor]);
+                soloCursor=(soloCursor+1)%personalGifts.Length;
+            }
         }
         if(tier==1)return;
         int n=teamCursor;

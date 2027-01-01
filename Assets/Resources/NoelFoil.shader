@@ -9,7 +9,8 @@ Shader "North/NoelFoil" {
  #pragma target 3.0
  #include "UnityCG.cginc"
  struct V {float4 pos:SV_POSITION;float3 w:TEXCOORD0; float3 n:TEXCOORD1; float2 uv:TEXCOORD2;float4 color:COLOR;float3 obj:TEXCOORD3;};
- float4 _Tint;
+ float4 _Tint;float _Lunar;float _Now;
+ #include "Ambient.cginc"
  V vert(appdata_full v){
      V o;
      o.pos=UnityObjectToClipPos(v.vertex);o.w=mul(unity_ObjectToWorld,v.vertex).xyz;
@@ -24,7 +25,7 @@ Shader "North/NoelFoil" {
      float metal=smoothstep(.35,.94,i.color.a);
      float paper=1-smoothstep(.04,.19,i.color.a);
      float3 c=i.color.rgb*lerp(1.,_Tint.rgb,paper);
-     float3 lamp=normalize(float3(-.56,.81,-.79));
+     float3 lamp=normalize(_Lunar>.5?float3(.94,.88,-.45):float3(-.56,.81,-.79));
      float diff=saturate(.52+.47*dot(lamp,n));
      float edge=pow(1-saturate(dot(n,v)),3.);
      float spec=pow(saturate(dot(n,normalize(lamp+v))),42.);
@@ -42,7 +43,7 @@ Shader "North/NoelFoil" {
      // Fine satin weave across the width of the broad sculpted ribbon.
      float silk=1-.058*metal*sin(i.uv.x*178.)*saturate(1-89.*fwidth(i.uv.x));
      float3 outCol=lerp(glaze,gold,metal)*silk;
-     return half4(outCol,1.);
+     return half4(scenicLight(outCol,i.w,n),1.);
  }
  ENDCG
  }
