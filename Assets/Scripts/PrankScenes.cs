@@ -3,6 +3,10 @@ using static UnityEngine.Mathf;
 using static Northlight.Art;
 
 namespace Northlight {
+// Local action seconds, shared by the actor, parcel contacts and sounds.
+static class PileBeat {
+    public const float Gather=2.23f,Drive=2.415f,Release=2.535f,Plant=3.075f;
+}
 sealed partial class Plaza {
     // Props use the animated joints from the same frame as the skin. The few
     // points that leave the actor are latched at impact, in world space.
@@ -306,20 +310,56 @@ sealed partial class Plaza {
         new Vector3(-.779f,.462f,-.747f),new Vector3(-.513f,.833f,-.658f)
     };
     readonly Transform[] avalancheBoxes=new Transform[24];
+    // The failed push shakes the whole heap. The real push transfers from
+    // the shoulders to the neighbouring boxes, finally reaching the rim.
+    bool TossParcel(int k,float t,float side,float reach,float level,
+                    ref Vector3 basePoint,ref Quaternion spin){
+        float seed=SeedFx(92+k),twist=SeedFx(k+247);
+        float release=PileBeat.Release+.107f*reach+.039f*twist;
+        float flight=InverseLerp(release,release+.347f+.134f*seed,t);
+        if(flight>=1)return false;
+        float squeeze=GateAt(t,1.925f,2.04f,2.16f,PileBeat.Gather);
+        float strain=(.63f+.37f*Sin(31*t+reach))*squeeze;
+        float tuck=GateAt(t,PileBeat.Gather,2.37f,PileBeat.Drive,release);
+        float shove=StepAt(t,PileBeat.Drive+.068f*reach,release);
+        float heave=(.39f+.24f*level)*(1-.74f*reach);
+        basePoint+=P(side*(.051f*strain-.046f*tuck+.103f*shove),
+            (.19f*strain+.12f*shove)*level+shove*heave-tuck*.105f*level,0);
+        spin*=Quaternion.Euler(5*strain,0,-side*(8*strain+11*shove));
+        if(flight<=0)return true;
+
+        // Keep scale constant. Throw the top parcels past the top edge and
+        // the others past the sides, accounting for depth on wide displays.
+        bool overhead=level>.57f&&reach<.45f;
+        float near=Lerp(-1.82f,-3.28f,twist);
+        float halfHeight=(6+near)*Tan(cam.fieldOfView*.5f*Deg2Rad);
+        float away=overhead?.51f+seed:halfHeight*cam.aspect+1.25f+.4f*seed;
+        var pivot=Vector3.up*(.18f+.049f*level);
+        var p=basePoint+spin*pivot;
+        p.x=Lerp(p.x,side*away,flight);
+        p.z=Lerp(p.z,near,flight);
+        float rise=overhead?3.35f+halfHeight:.34f+.29f*twist;
+        p.y+=flight*(rise+(1-flight)*(1.62f+2.79f*seed+.94f*level));
+        spin=Quaternion.Euler((184+206*twist)*flight,143*side*flight,
+                              -side*(123+173*seed)*flight)*spin;
+        basePoint=p-spin*pivot;
+        if(flight<.35f&&level<.3f)
+            haze.Dot(P(p.x,.087f+flight,p.z),.44f+flight,Tint(Color.white,.33f*(1-flight/.35f)));
+        return true;
+    }
     void Stack(float t,Nicholas santa){
+        bool square=Theme=="plaza";
         for(int k=0;k<avalancheBoxes.Length;k++){
             var extra=avalancheBoxes[k];
             if(!extra){
                 extra=avalancheBoxes[k]=Object.Instantiate(boxes[k%boxes.Length],antics[2]);
             }
-            bool square=Theme=="plaza";
             int row=k/6,col=(k/2)%3,side=k%2==0?1:-1;
             float u=t-(square?.66f+.041f*k:.77f+.053f*k);
-            float exit=Clamp01((t-2.505f+.024f*row-.052f*SeedFx(k+39))/.364f);
-            bool active=u>=0&&(square?exit<1:k<12);
-            extra.gameObject.SetActive(active);
-            if(!active)continue;
+            bool active=u>=0&&(square||k<12);
+            if(!active){extra.gameObject.SetActive(false);continue;}
             if(!square){
+                extra.gameObject.SetActive(true);
                 float drop=Clamp01(u/.58f),hop=Max(0,u-.58f);
                 float scatter=StepAt(t,1.6f+.032f*(k%5),2.27f+.044f*(k%5));
                 float scatterX=scatter*(.38f+.28f*SeedFx(105+k));
@@ -329,20 +369,22 @@ sealed partial class Plaza {
                 continue;
             }
             float fall=Clamp01(u/.53f),seed=SeedFx(39+k);
-            float twitch=Sin(21*t+.43f*row)*GateAt(t,1.91f,2.08f,2.33f,2.5f);
-            float fling=exit*(1.58f-.58f*exit);
-            float x=.414f+.361f*col+.049f*Sin(3.1f*k)-.032f*row+.025f*twitch;
+            float x=.414f+.361f*col+.049f*Sin(3.1f*k)-.032f*row;
             float y=.016f+.315f*row+3.72f*(1-fall*fall)+Bounce(Max(0,u-.53f),2.07f,19);
             float z=-.591f+.39f*col+.153f*Sin(k*2.19f);
-            extra.position=P(side*(x+.36f*(1-fall)+(2.57f+.53f*seed)*fling),
-                y+exit*(1-exit)*(1.61f+4.23f*seed),z-exit*(.41f+1.08f*seed));
-            extra.rotation=Quaternion.Euler(159*(1-fall)+232*exit,k*47+216*exit,
-                side*(98*(1-fall)+6*twitch+exit*(118+143*seed)));
+            var p=P(side*(x+.36f*(1-fall)),y,z);
+            var q=Quaternion.Euler(159*(1-fall),k*47,side*98*(1-fall));
+            bool visible=TossParcel(k,t,side,col*.5f,row/3f,ref p,ref q);
+            extra.gameObject.SetActive(visible);
+            if(!visible)continue;
+            extra.SetPositionAndRotation(p,q);
             extra.localScale=boxScales[k%boxes.Length]*(.778f+.07f*seed);
-            if(exit>0&&exit<.5f)haze.Dot(P(side*x,.12f+exit,z-.1f),.48f+exit,Tint(Color.white,.28f*(1-2*exit)));
         }
-        if(Theme=="plaza"&&!parcelsTossed&&t>=2.5f){
-            parcelsTossed=true;GroundHit(Vector3.zero,.8f);Burst(P(0,.54f,-.3f),Amber,48,2.43f);
+        if(square&&!parcelsTossed&&t>=PileBeat.Release){
+            parcelsTossed=true;
+            GroundHit(Vector3.zero,.78f);
+            Burst(santa.Left,Amber,27,2.43f);
+            Burst(santa.Right,Amber,27,2.43f);
         }
         var hands=(santa.Left+santa.Right)*.5f;
         var spread=santa.Right-santa.Left;
@@ -355,9 +397,8 @@ sealed partial class Plaza {
             var tr=boxes[i];var foot=groundings[i];
             float size=1-.047f*i;
             float age=t-(.211f+i*.179f),arrival=InverseLerp(-.249f,0,age);
-            bool active=arrival>0;
-            tr.gameObject.SetActive(active);foot.gameObject.SetActive(false);
-            if(!active)continue;
+            foot.gameObject.SetActive(false);
+            if(arrival<=0){tr.gameObject.SetActive(false);continue;}
             float bounce=Max(0,age);
             float compress=Exp(-16*bounce)*Sin(41*bounce);
             if(!crashed){
@@ -377,9 +418,9 @@ sealed partial class Plaza {
                 float hang=.269f+.047f*i+(i==5?.067f:0);
                 float fall=Clamp01(s/hang);
                 var landing=rubble[i];
-                // The upper parcels slip off his shoulder, leaving his face exposed.
+                // Keep the upper parcels in place until the wearer breaks free.
                 float slip=StepAt(s,hang,hang+.255f);
-                if(i>=3){
+                if(!square&&i>=3){
                     landing.x+=(i==4?-.29f:.81f)*slip;
                     landing.y=Lerp(landing.y,i==5?.409f:.022f,slip);
                     landing.z-=.18f*slip;
@@ -405,18 +446,24 @@ sealed partial class Plaza {
                     }
                 }
                 spin=Quaternion.Slerp(spin,settle,fall)*Quaternion.Euler(-12*flung,58*flung,(27+4*i)*flung-6*Sin(after*38)*Exp(-after*17));
-                // The first push only rocks the stack. The second one throws it clear.
-                float strain=Sin(t*20+i)*GateAt(t,1.96f,2.055f,2.31f,2.49f);
-                float push=StepAt(t,2.48f+.05f*SeedFx(i),2.84f);
-                center+=P(.038f*strain,.017f*Abs(strain),-.053f*strain);
-                spin*=Quaternion.Euler(9*strain,0,11*strain);
-                float slide=Theme=="plaza"?EaseFx(2.48f+.038f*Sin(4*i),2.84f+.04f*SeedFx(i+2),t):EaseFx(2.55f+.074f*Sin(4*i),3.03f+.2f*SeedFx(i+2),t);
-                center.x+=(landing.x<-.5f?-.12f:.14f)*push;
-                center.x+=slide*(landing.x<-.5f?-1.47f:1.78f)*(Theme=="plaza"?1.73f:1);
-                center.y+=Sin(slide*PI)*(.29f+.32f*SeedFx(i+422))-.28f*slide;
-                center.y=Max(.018f,center.y);
-                spin*=Quaternion.Euler(35*slide,109*slide,71*slide);
-                size*=1-StepAt(slide,.67f,1);
+                float slide=0;
+                if(square){
+                    bool visible=TossParcel(24+i,t,landing.x<-.28f?-1:1,
+                        .1f+.61f*Abs(landing.x),landing.y,ref center,ref spin);
+                    if(!visible){tr.gameObject.SetActive(false);continue;}
+                }else{
+                    float strain=Sin(t*20+i)*GateAt(t,1.96f,2.055f,2.31f,2.49f);
+                    float push=StepAt(t,2.48f+.05f*SeedFx(i),2.84f);
+                    center+=P(.038f*strain,.017f*Abs(strain),-.053f*strain);
+                    spin*=Quaternion.Euler(9*strain,0,11*strain);
+                    slide=EaseFx(2.55f+.074f*Sin(4*i),3.03f+.2f*SeedFx(i+2),t);
+                    center.x+=(landing.x<-.5f?-.12f:.14f)*push;
+                    center.x+=slide*(landing.x<-.5f?-1.47f:1.78f);
+                    center.y+=Sin(slide*PI)*(.29f+.32f*SeedFx(i+422))-.28f*slide;
+                    center.y=Max(.018f,center.y);
+                    spin*=Quaternion.Euler(35*slide,109*slide,71*slide);
+                    size*=1-StepAt(slide,.67f,1);
+                }
                 if(center.y<.56f){
                     foot.gameObject.SetActive(true);
                     foot.position=new Vector3(center.x,.014f,center.z);
@@ -425,6 +472,7 @@ sealed partial class Plaza {
                 if(after>0&&after<.16f)
                     stars.Dot(center+Vector3.up*.053f,.42f,Tint(Amber,1-after/.16f));
             }
+            tr.gameObject.SetActive(true);
             tr.SetPositionAndRotation(center,spin);
             tr.localScale=Vector3.Scale(boxScales[i],new Vector3(1+.042f*compress,1-.107f*compress,1+.042f*compress))*(size/(1-.047f*i));
         }

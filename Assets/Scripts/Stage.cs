@@ -7,7 +7,7 @@ using static Northlight.Art;
 
 namespace Northlight {
 public sealed partial class Stage:MonoBehaviour {
-    public const string Version="v0.1.61";
+    public const string Version="v0.1.63";
     bool portrait,expressions,sideView,reachTest,handStudio,handDemo;float handStart;float portraitStart;
     MotionCamera motion;
     bool cameraProof;
@@ -221,8 +221,12 @@ public sealed partial class Stage:MonoBehaviour {
             case 38:S(.01f,"Snort",.54f);S(.07f,"Hooves",.61f);S(.39f,"Bell",.41f);V(.48f,"HangOn");S(.92f,"Frost",.44f);S(1.09f,"Hooves",.47f);S(1.43f,"Collision",.45f,.96f);V(1.49f,"Ouch");break;
             case 39:for(int n=0;n<6;n++)S(.211f+n*.179f,"Collision",.12f+.038f*n);
                 V(.52f,"ComeOn");S(1.46f,"Rock",.48f,.84f);S(1.64f,"Collision",.5f);
-                V(1.84f,"Muffled");S(2.34f,"Collision",.4f,.35f);V(2.56f,"Heave");
-                S(2.53f,"Whoosh",.58f);S(3.08f,"Collision",.51f,.48f);V(3.31f,"Oof");break;
+                santa.hurlParcels=plaza.Theme=="plaza";
+                V(1.84f,"Muffled");S(2.34f,"Collision",.4f,.35f);
+                V(santa.hurlParcels?PileBeat.Drive:2.56f,"Heave");
+                S(santa.hurlParcels?PileBeat.Release:2.53f,"Whoosh",.58f);
+                if(santa.hurlParcels)S(2.69f,"Pop",.32f);
+                S(santa.hurlParcels?PileBeat.Plant:3.08f,"Collision",.51f,.48f);V(3.31f,"Oof");break;
             case 40:S(.12f,"Squelch",.45f);V(.15f,"Stuck");S(.74f,"Squelch",.51f);
                 S(1.1f,"Squeak",.51f);S(1.42f,"Collision",.65f,.74f);S(2.288f,"Pop",.18f);S(2.453f,"Pop",.22f);break;
             case 41:S(.165f,"Squeak",.31f);S(.736f,"Bell",.21f);S(.873f,"Clapper",.13f);S(.975f,"Pop",.56f,.45f);V(1.11f,"Muffled");S(1.39f,"Squelch",.36f);break;

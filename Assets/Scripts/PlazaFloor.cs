@@ -355,8 +355,6 @@ sealed partial class Plaza {
         float brace=GateAt(cyclonePhase,.036f,.187f,.692f,.911f);
         float fall=InverseLerp(.68f,.843f,gravityPhase);
         float floating=StepAt(gravityPhase,.223f,.46f)*(1-fall*fall);
-        float fieldTime=gravityPhase*Stage.EffectTime(0)-.08f;
-        if(Theme=="plaza")floating=PlazaArc.Rise(fieldTime);
         // Hold the route during liftoff and when planting the hooves against
         // the storm. Keep the heading continuous when normal walking resumes.
         float rate=faultLive?0:(.36f+.66f*fright)*(1-Max(floating,Max(brace,.8f*gust)));
@@ -380,13 +378,10 @@ sealed partial class Plaza {
         if(floating>0){
             // Legs keep paddling after the light objects rise. A separate
             // oscillation in pitch and bank keeps the torso from looking rigid.
-            float beat=gravityPhase*PI*4;
-            if(Theme=="plaza"){
-                float side=PlazaArc.Side(fieldTime);
-                x=Lerp(x,side*(PlazaArc.Tangent*(6+z)*cam.aspect-.62f),Abs(side));
-            }else x=Lerp(x,flightBank*(1.19f+.16f*Sin(beat)),floating);
+            float beat=gravityCycle*PI*4;
+            x=Lerp(x,flightBank*(1.19f+.16f*Sin(beat)),floating);
             z+=floating*(.44f+.23f*Cos(beat));
-            lift=floating*(Theme=="plaza"?2.81f:.75f+.19f*Sin(beat)+.046f*Sin(stride));
+            lift=floating*(.75f+.19f*Sin(beat)+.046f*Sin(stride));
             body=Quaternion.Euler(floating*(-13+19*Cos(beat)),0,floating*flightBank*23*Sin(beat));
         }else if(brace>0||gust>0){
             // The tornado pulls inwards. The crosswind blows from the left.

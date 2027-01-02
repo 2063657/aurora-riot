@@ -224,7 +224,7 @@ sealed partial class Plaza {
     }
     // Once the field lets go, the same contact solver as for loose gifts takes
     // over at the current position and velocity, including on early rescue.
-    float gravityPhase,cyclonePhase,flightBank;
+    float gravityPhase,gravityCycle,gravityStarted,cyclonePhase,flightBank,cycloneStarted;
     static void ReleaseOrnament(FloorItem item,Vector3 p,Vector3 v){
         item.aloft=false;
         p.y=Max(0,p.y-item.Support(item.rotation));
@@ -233,10 +233,15 @@ sealed partial class Plaza {
         item.model.SetPositionAndRotation(item.Position,item.rotation);
     }
     void Ornaments(float dt,float pull){
-        bool cyclone=cyclonePhase>0;
-        float phase=cyclone?cyclonePhase:gravityPhase;
-        bool follow=Theme=="plaza"&&!cyclone&&phase>0;
-        float elapsed=phase*Stage.EffectTime(0);
+        // The funnel can fade before its load comes down. Keep this clock
+        // separate from the six-second animal and scenery animation.
+        float stormAge=time-giftAt;
+        bool vortex=gift==1&&Theme=="plaza"&&stormAge>0&&stormAge<Stage.EffectTime(1);
+        bool cyclone=vortex||cyclonePhase>0;
+        float phase=vortex?stormAge/6f:cyclone?cyclonePhase:gravityPhase;
+        float touchdown=landed-giftAt;
+        if(touchdown<5.42f||touchdown>6.22f)touchdown=6.22f;
+        bool weightless=Theme=="plaza"&&gravityPhase>0;
         for(int i=0;i<stock.Length;i++){
             var item=stock[i];
             if(item.missing)continue;
@@ -254,21 +259,47 @@ sealed partial class Plaza {
             }
             bool box=item.kind==4;
             float seed=Repeat(.618034f*i+.11f,1),r=Repeat(.367f*i+.29f,1);
-            // Heavy parcels peel away before the small baubles.
+            // Light ornaments lift first. Boxes settle before the smaller pieces.
             float start=.014f+.061f*seed+(1-item.mobility)*.155f;
             float release=.65f+r*.096f+(box?-.043f:0);
-            if(follow){
-                start=.012f+.035f*seed+.035f*(1-item.mobility);
-                release=(4.68f+.18f*r+.06f*seed)/Stage.EffectTime(0);
+            if(weightless){
+                // Hand off to the floor solver about 0.6s before touchdown.
+                release=.71f+.072f*r-(box?.051f:0);
+            }else if(vortex){
+                // The first heavy box lets go just after Santa hits. The
+                // lighter decorations hang in the collapsing column longer.
+                release=(touchdown+.043f+.125f*r+(box?0:.119f))/6f;
             }
-            float rise=StepAt(phase,start,start+(follow?.066f:cyclone?.142f:.232f));
+            float rise=StepAt(phase,start,start+(cyclone?.142f:.232f));
             if(rise<=0||(!item.aloft&&phase>=release)){item.airPosition=ground;continue;}
             item.aloft=true;
 
             float age=Min(phase,release)-start,angle=i*2.39996f+Repeat(giftAt*.84f,2*PI);
             float level=.88f+2.08f*r+(box?-.21f:.12f);
             Vector3 target,drift;
-            if(cyclone){
+            if(vortex){
+                // Keep the actual orbit continuous across a gift hand-off.
+                // The local clock rewinds at that point, the angular one does not.
+                float orbit=time-cycloneStarted;
+                float curl=StepAt(stormAge,4.45f,5.65f);
+                float speed=3.18f+.73f*seed;
+                // Integral of the smooth velocity ramp used at release.
+                float ramp=InverseLerp(4.45f,5.65f,stormAge);
+                float lost=Max(0,stormAge-5.65f)+1.2f*ramp*ramp*ramp*(1-.5f*ramp);
+                float spin=orbit*speed-1.49f*lost;
+                angle=i*2.39996f+Repeat(cycloneStarted*.84f,2*PI)+spin;
+                float radius=.68f+.164f*level+.13f*seed;
+                float depth=Sin(angle);
+                float height=level+.25f*Sin(1.42f*angle);
+                float behind=1.04f+radius*depth;
+                // Carry the last sweep up over Santa instead of letting
+                // every foreground pass appear to hit the floor.
+                float near=1-StepAt(behind,-.19f,.65f);
+                height=Lerp(height,.79f+.52f*seed,near);
+                float crown=2.32f+.92f*r+.19f*depth;
+                target=new Vector3(radius*Cos(angle),Lerp(height,crown,curl),behind);
+                drift=new Vector3(-depth,0,Cos(angle))*(radius*(speed-1.49f*curl));
+            }else if(cyclone){
                 angle+=age*(18.6f+seed*3.7f);
                 float radius=.72f+.155f*level+.21f*seed;
                 // Twist up the outside of the funnel. The near side dips low
@@ -278,8 +309,15 @@ sealed partial class Plaza {
                 float near=(1-StepAt(target.z,-.35f,.47f))*(1-StepAt(Abs(target.x),.58f,1.05f));
                 target.y=Lerp(target.y,.33f+.37f*seed,near);
                 drift=new Vector3(-Sin(angle),0,Cos(angle))*(radius*1.56f);
-            }else if(follow){
-                ParcelFlight(i,elapsed,seed,r,item,out target,out drift);
+            }else if(weightless){
+                // Each parcel floats in a small orbit on its own side of Santa.
+                // Keep the tangent at release so the landing isn't a rewind.
+                float rate=6.3f+3.4f*r;
+                float a=i*2.39996f+(gravityCycle-start)*rate;
+                float lane=Sign(ground.x)*(.8f+.53f*seed);
+                target=new Vector3(lane+.18f*Sin(a),level+.24f*Cos(1.8f*a),
+                    .51f+1.68f*seed+.41f*Cos(a));
+                drift=new Vector3(.18f*Cos(a),-.432f*Sin(1.8f*a),-.41f*Sin(a))*(rate/Stage.EffectTime(0));
             }else{
                 angle+=age*(6.3f+3.4f*r);
                 // Let low foreground ornaments drift across the toes as
@@ -293,7 +331,7 @@ sealed partial class Plaza {
                 drift=new Vector3(.64f*Cos(angle),0,-(.93f-.68f*settle)*Sin(angle));
             }
             target.z=Clamp(target.z,-.74f,cam.aspect>1?2.2f:3.11f);
-            float edge=(follow?PlazaArc.Tangent*cam.aspect:.238f)*(6+target.z)-item.radius;
+            float edge=.238f*(6+target.z)-item.radius;
             target.x=Clamp(target.x,-edge,edge);
             item.velocity=drift*item.mobility+Vector3.down*(.41f+.35f*r);
             float pivot=item.pivot;
@@ -303,13 +341,17 @@ sealed partial class Plaza {
             // toward an arbitrary quaternion can reverse at the 180 degree seam.
             float turns=InverseLerp(start,release,phase)*(seed>.5f?1:-1);
             float turn=360*SmoothStep(0,1,Abs(turns))*Sign(turns);
-            if(follow)turn=360*StepAt(elapsed,1.54f,4.35f)*Sign(turns);
+            if(vortex)turn=180*Sign(turns)*(StepAt(phase,start,.29f)
+                +2*StepAt(phase,.30f,.71f)+StepAt(phase,.72f,.91f));
             var rot=Quaternion.Euler(turn*(cyclone?2:1),turn,turn*(r>.5f?1:-1))*item.rotation;
             Vector3 p=point-rot*(Vector3.up*pivot);
             p.y=Max(p.y,item.Support(rot));
             var velocity=Vector3.ClampMagnitude((p-item.airPosition)/Max(.001f,dt),7);
             if(phase>=release){
-                if(follow)item.velocity=Vector3.Lerp(item.velocity,velocity,.78f);
+                if(vortex){
+                    item.velocity.x=velocity.x;
+                    item.velocity.z=velocity.z;
+                }
                 ReleaseOrnament(item,p,item.velocity);
                 item.Contact(p,item.offset.y);
                 continue;
@@ -322,7 +364,7 @@ sealed partial class Plaza {
             Color c=cyclone?Ice:i%2==0?Amber:Mint;
             stars.Dot(point+new Vector3(-.27f,.33f,-.33f)*item.size,.18f,
                 Tint(Color.white,rise*Pow(.5f+.5f*Sin(time*6+i),4)));
-            if(cyclone||follow&&velocity.sqrMagnitude>3)lines.Line(point,point-velocity*.071f,.024f,Tint(c,rise*.42f));
+            if(cyclone)lines.Line(point,point-velocity*.071f,.024f,Tint(c,rise*.42f));
         }
     }
     float landed=-10;
@@ -330,30 +372,37 @@ sealed partial class Plaza {
     void Weather(float t,float wind,Nicholas santa){
         float ageSnow=WinterAct.Get(1).Local(t-taps[1]);
         float snow=SmoothStep(0,1,ageSnow/.27f)*SmoothStep(1,0,(ageSnow-1.07f)/.39f);
-        if(Theme=="plaza")snow=StepAt(t,snowStart,snowStart+.28f)*(1-StepAt(t,snowStop-.49f,snowStop));
-        Shader.SetGlobalFloat("_Snowfall",snow);
+        if(Theme=="plaza")snow=StepAt(t,snowStart,snowStart+.19f)*(1-StepAt(t,snowStop-.37f,snowStop));
         bool naturalSnow=Theme=="plaza"&&snow>0&&wind<.01f;
         if(naturalSnow){
             float elapsed=Clamp(t-snowLast,0,.08f);snowLast=t;
-            snowClock+=elapsed*(.64f+.76f*snowBoost);
-            snowSlip+=elapsed*(.012f+.2f*snowBoost);
+            snowBoost=MoveTowards(snowBoost,snowTarget,elapsed*2.5f);
+            snowClock+=elapsed*(.57f+.82f*snowBoost);
+            snowSlip+=elapsed*(.017f+.31f*snowBoost);
         }
+        Shader.SetGlobalFloat("_Snowfall",snow*(naturalSnow?.5f+.72f*snowBoost:1));
         float power=Max(snow,wind);
         if(power>.001f){
             float f=Tan(cam.fieldOfView*Deg2Rad*.5f);
             for(int j=0;j<(wind>.12f?1720:Theme=="plaza"?455+FloorToInt(1090*snowBoost):735+FloorToInt(550*snowBoost));j++){
-                float q=Repeat(j*.618034f,1),speed=.16f+.22f*q+.24f*wind;
+                float q=naturalSnow?SeedFx(j+3267):Repeat(j*.618034f,1),speed=.16f+.22f*q+.24f*wind;
                 float y=1.07f-1.14f*Repeat(j*.43257f+t*speed,1);
                 float x=1.22f*Repeat(j*.758323f+wind*(t*.09f+.24f*Sin(5*y+t*3))+.024f*Sin(3*t+j),1)-.11f;
                 if(wind<.01f){
-                    y=1.04f-Repeat(j*.61237f*.82f+(naturalSnow?snowClock:t-taps[1])*(.55f+.56f*q),1.07f);
-                    if(naturalSnow)x=1.22f*Repeat(j*.758323f+snowSlip*(.51f+.49f*q)+(.019f+.026f*snowBoost)*Sin(3*t+j+2*y),1)-.11f;
+                    if(naturalSnow){
+                        y=1.04f-Repeat(1.07f*SeedFx(j+5127)+snowClock*(.55f+.56f*q),1.07f);
+                        x=1.22f*Repeat(j*.758323f+snowSlip*(.51f+.49f*q)+(.019f+.026f*snowBoost)*Sin(3*t+j+2*y),1)-.11f;
+                    }else y=1.04f-Repeat(j*.61237f*.82f+(t-taps[1])*(.55f+.56f*q),1.07f);
                 }
                 float d=2.6f+Repeat(j*.349912f,1)*6;
                 var p=cam.transform.TransformPoint(new Vector3((2*x-1)*f*d*cam.aspect,(2*y-1)*f*d,d));
-                float size=(.003f+.008f*q*q)*d*(naturalSnow?.93f+.50f*snowBoost:1);
+                float size=(.003f+.008f*q*q)*d*(naturalSnow?.89f+1.04f*snowBoost:1);
                 var c=Tint(new Color(.87f,.95f,1),power*(.32f+.54f*q));
                 sparks.Dot(p,size,c);
+                if(naturalSnow&&snowBoost>.5f&&j%5==0){
+                    float gust=(snowBoost-.5f)*2;
+                    lines.Line(p,p+new Vector3(-.89f,1.61f,0)*size*gust,.12f*size,Tint(c,.46f*gust*c.a));
+                }
                 if(wind>.12f&&j%4==0)lines.Line(p,p+new Vector3(-size*(.32f+wind*2.65f*Cos(y*5+t*3)),size*1.21f,0),size*.24f,c);
                 if(j%17==0)haze.Dot(p,size*5,Tint(Color.white,power*.13f));
                 if(wind>.01f&&j%17==0){
@@ -386,7 +435,22 @@ sealed partial class Plaza {
             }
         }
         }
-        if(snow>.01f){
+        if(naturalSnow){
+            // Keep large six-armed crystals circulating throughout a combo.
+            // Integrate velocity so changing level never restarts their fall.
+            float f=Tan(cam.fieldOfView*Deg2Rad*.5f);
+            float amount=38+106*snowBoost;
+            for(int i=0;i<amount;i++){
+                float depth=SeedFx(i+1367),r=SeedFx(i+831);
+                float y=1.065f-Repeat(1.13f*SeedFx(i+465)+snowClock*(.89f-.42f*depth),1.13f);
+                float x=1.18f*Repeat(SeedFx(i+1741)+snowSlip*(1-.5f*depth)+.037f*Sin(i*1.37f+3*y+2*t),1)-.09f;
+                float d=2.21f+depth*4.44f;
+                var p=cam.transform.TransformPoint(new Vector3((2*x-1)*f*d*cam.aspect,(2*y-1)*f*d,d));
+                float size=(.014f+.019f*(1-depth))*(.94f+1.25f*snowBoost)*d;
+                float alpha=snow*(.81f-.37f*depth)*Clamp01(amount-i);
+                snowLace.Dot(p,size,Tint(new Color(.88f,.96f,1),alpha),i+snowClock*(2-4*r),.81f+.17f*Sin(i+3*t));
+            }
+        }else if(snow>.01f){
             float age=ageSnow;
             float f=Tan(cam.fieldOfView*Deg2Rad*.5f);
             for(int i=0;i<145;i++){
@@ -413,7 +477,7 @@ sealed partial class Plaza {
             if(s<.095f)haze.Dot(p,size*2.9f,Tint(Color.white,a*.79f));
             else sparks.Dot(p,size,Tint(new Color(.82f,.92f,1),a));
         }
-        if(fly+wind>.01f&&!(Theme=="plaza"&&gravityPhase>0)){
+        if(fly+wind>.01f){
             for(int i=0;i<340;i++){
                 float a=i*2.39996f+t*(.6f+3*wind);
                 float v=Repeat(i*.618034f+t*(.22f+.14f*Sin(i)),1);
@@ -459,25 +523,7 @@ sealed partial class Plaza {
             if(i%4==0)lines.Line(p,p+new Vector3(.065f*Sin(a),-.021f,0),.014f,c);
             if(i%7==0)haze.Dot(p,.54f,Tint(Color.white,.064f*flakeAlpha));
         }
-        if(fly>.01f&&Theme=="plaza"&&gravityPhase>0){
-            // Motion streaks follow the same instantaneous acceleration as the
-            // physical debris. No vertical arrows while the cast hits a side.
-            float age=t-giftAt;
-            Vector3 path=PlazaArc.Gravity(age,cam.aspect)-PlazaArc.Gravity(age-.09f,cam.aspect);
-            float strength=Clamp01(path.magnitude*3)*fly;
-            for(int i=0;i<82;i++){
-                float z=Repeat(i*.718f,1)*3+.17f;
-                float edge=(6+z)*PlazaArc.Tangent;
-                float x=(Repeat(i*.44353f,1)*2-1)*edge*cam.aspect;
-                float y=1.55f+(Repeat(i*.682021f,1)*2-1)*edge;
-                Vector3 p=new Vector3(x,y,z)+new Vector3(PlazaArc.Side(age)*edge*cam.aspect,2.8f*PlazaArc.Rise(age),0);
-                p.x=Repeat(p.x+edge*cam.aspect,2*edge*cam.aspect)-edge*cam.aspect;
-                p.y=Repeat(p.y-1.55f+edge,2*edge)+1.55f-edge;
-                float a=strength*(.49f+.29f*Sin(i*31+t*7));
-                sparks.Dot(p,.055f,Tint(Ice,a));
-                lines.Line(p,p-path.normalized*Min(.57f,path.magnitude),.018f,Tint(Ice,a*.71f));
-            }
-        }else if(fly>.01f)for(int j=0;j<13;j++){
+        if(fly>.01f)for(int j=0;j<13;j++){
             float a=j*2.39996f,r=.65f+.55f*Abs(Sin(j));
             float h=Repeat(j*.374f+t*.49f,1);
             Vector3 p=new Vector3(Cos(a)*r,h*3.4f,Sin(a)*r+.4f);
@@ -490,7 +536,15 @@ sealed partial class Plaza {
             stars.Dot(p,.18f,Tint(Ice,f));
         }
         coil.gameObject.SetActive(spring>.014f);
-        coil.localScale=new Vector3(1,spring*(.12f+.24f*(.5f+.5f*Sin(10*t))),1);
+        if(Theme=="plaza"&&gift==2&&spring>.014f){
+            float age=t-giftAt;
+            float tip=GateAt(age,2.86f,3.02f,3.09f,3.39f);
+            coil.localScale=new Vector3(.84f,PlazaArc.SpringHeight(age),.84f);
+            coil.localRotation=Quaternion.Euler(0,0,-9*tip);
+        }else{
+            coil.localScale=new Vector3(1,spring*(.12f+.24f*(.5f+.5f*Sin(10*t))),1);
+            coil.localRotation=Quaternion.identity;
+        }
         if(save>.02f){
             for(int side=-1;side<=1;side+=2)for(int j=0;j<10;j++){
                 Vector3 prev=default;
@@ -552,7 +606,7 @@ sealed partial class Plaza {
     static readonly Color ivorySpark=new Color(1,.92f,.66f);
     float heartAt=-10,giftAt=-10;bool launch;int gift;
     readonly float[] taps={-10,-10,-10};
-    public void Settle(){snowStop=0;ClearMoonCues();StopSpectacle();ClearImpacts();ClearCelebration();ClearPranks();ClearWinterGags();landed=giftAt=heartAt=-10;gravityPhase=cyclonePhase=0;for(int j=0;j<3;j++)startFx[j]=-20;for(int i=0;i<taps.Length;i++)taps[i]=-10;}
+    public void Settle(){snowStop=0;ClearMoonCues();StopSpectacle();ClearImpacts();ClearCelebration();ClearPranks();ClearWinterGags();landed=giftAt=heartAt=-10;gravityPhase=gravityCycle=cyclonePhase=0;for(int j=0;j<3;j++)startFx[j]=-20;for(int i=0;i<taps.Length;i++)taps[i]=-10;}
     float snowBoost;
     public void Snow(float now,bool overlap){
         snowBoost=overlap?Min(1,snowBoost+.34f):0;
@@ -561,7 +615,11 @@ sealed partial class Plaza {
     }
     public void Flick(int kind,float now){taps[kind]=now;}
     public void Hearts(float now,bool burst){heartAt=now;launch=burst;}
-    public void Salute(int kind,float now){giftAt=now;gift=kind;flightBank=Sign(Sin(walk));}
+    public void Salute(int kind,float now){
+        giftAt=now;gift=kind;flightBank=Sign(Sin(walk));
+        if(kind==0)gravityStarted=now;
+        if(kind==1)cycloneStarted=now;
+    }
     void Reactions(float t,Nicholas santa){
         float h=t-heartAt;
         if(h>=0&&h<2.2f)for(int j=0;j<(launch?38:13);j++){
@@ -595,7 +653,13 @@ sealed partial class Plaza {
     public void Draw(float t,float dt,float fly,float wind,float spring,float save,float lift,Nicholas santa,float shake,Visitor[] slots){
         time=t;
         float phase=(t-giftAt)/Stage.EffectTime(gift);
-        gravityPhase=gift==0&&phase>0&&phase<1?phase:0;
+        gravityCycle=gravityPhase=gift==0&&phase>0&&phase<1?phase:0;
+        if(Theme=="plaza"&&gravityPhase>0){
+            // A consecutive gift rewinds giftAt, but never rewinds an orbit
+            // or brings the cast down for a second takeoff.
+            gravityCycle=(t-gravityStarted)/Stage.EffectTime(0);
+            gravityPhase=Max(phase,Min(gravityCycle,Stage.FloatHandoff/Stage.EffectTime(0)));
+        }
         // The final 1.1 seconds belong to the snow shedding, after touchdown.
         cyclonePhase=gift==1&&t>giftAt&&t-giftAt<6f?(t-giftAt)/6f:0;
         Shader.SetGlobalVector("_Protect",santa.Face);

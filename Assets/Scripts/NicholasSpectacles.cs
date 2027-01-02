@@ -2,6 +2,23 @@ using UnityEngine;
 using static UnityEngine.Mathf;
 
 namespace Northlight {
+// The weather fronts sweep across the actor in plaza space. Skin, attached
+// flames and the puddle must use the same crossing and solidification times.
+readonly struct ThermalDuel {
+    public readonly float strength,front,drain,freeze;
+    public float Liquid=>drain*(1-freeze);
+    public Vector4 Uniform=>new Vector4(strength,front,drain,freeze);
+    public ThermalDuel(float t){
+        float Rise(float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
+        strength=Rise(.13f,.67f)*(1-Rise(6.44f,6.78f));
+        // At first the entire leftward dive ices over, then the returning
+        // heat wave engulfs him. Only the standoff splits him down the middle.
+        front=1.63f*(1-2*Rise(1.26f,1.73f)+Rise(2.24f,2.78f));
+        drain=Rise(4.31f,5.29f);
+        freeze=Rise(5.57f,6.43f);
+    }
+}
+
 sealed partial class Nicholas {
     float stageSize=1;
     public float StageSize=>stageSize;
@@ -112,9 +129,7 @@ sealed partial class Nicholas {
             coverage.w=Beat(t,2.38f,2.45f,6.105f,6.175f);
         }
         suit.SetVector("_ArmorFit",coverage);
-        float split=stunt==59?Beat(t,.41f,1.58f,6.47f,6.61f):0;
-        suit.SetVector("_Spectacle",new Vector4(split,Lerp(center.x,0,Ease(t,3.95f,4.32f)),
-            stunt==59?Beat(t,4.32f,5.16f,5.60f,6.40f):0,stunt==59?Ease(t,5.57f,6.35f):0));
+        suit.SetVector("_Spectacle",stunt==59?new ThermalDuel(t).Uniform:Vector4.zero);
     }
     public static float CatchAt(int i)=>3.25f+.47f*i;
     void ShowPose(int id,float t,ref float w,ref Vector3 p,ref Quaternion q,ref Vector3 spine,
@@ -176,19 +191,28 @@ sealed partial class Nicholas {
             break;
         }
         case 59:{
-            float ice=B(.3f,.91f,1.34f,2.12f),fire=B(1.44f,1.93f,2.22f,2.95f);
+            float ice=B(.13f,.66f,1.19f,1.85f),fire=B(1.19f,1.85f,2.23f,2.92f);
+            float skid=A(.13f,.64f),leap=A(1.24f,1.82f),brake=A(1.82f,2.08f);
+            float recoil=A(2.27f,2.92f),hop=A(3.61f,4.31f),crunch=A(4.31f,4.57f);
             float lockIn=B(2.4f,2.92f,3.48f,3.74f);
             float relax=Sin(38*t)*lockIn,flip=E(3.6f,4.31f);
-            float shell=B(4.05f,4.31f,6.49f,6.76f);
+            float shell=B(4.05f,4.42f,6.49f,6.76f);
+            float flick=Sin(24*t)*B(1.76f,1.93f,2.25f,2.51f);
+            float rigid=Sin(54*t)*B(.5f,.66f,1.16f,1.39f);
             float shakeOff=B(6.5f,6.61f,6.84f,7.19f),shudder=Sin(t*34)*shakeOff;
-            p+=V(.49f*ice-.51f*fire+.04f*relax,1.27f*A(3.61f,4.31f)-.16f*lockIn+.22f*A(6.51f,6.92f),.21f*lockIn);
+            float bend=.16f*lockIn+.106f*brake+.123f*crunch+.079f*A(6.92f,7.14f);
+            p+=V(-.53f*ice+.53f*fire+.04f*relax+.014f*rigid,
+                 .15f*skid+.38f*leap+.17f*recoil+1.27f*hop-bend+.22f*A(6.51f,6.92f),.21f*lockIn);
             q=Quaternion.Euler(0,360*flip,0);
-            spine=V(-24*lockIn-7*shell+14*shakeOff,29*(fire-ice),-24*ice+28*fire+5*relax+9*shudder);
-            head=V(15*lockIn-8*shell,55*(ice-fire)-10*shell,-12*shudder);
-            l.palm=V(-.79f,.37f+.47f*ice+.22f*lockIn+.46f*shell+.16f*shudder,-.37f);
-            r.palm=V(.82f,.47f+.41f*fire+.17f*lockIn-.26f*shell-.15f*shudder,-.38f);
-            l.foot.y+=.23f*ice+.16f*lockIn;r.foot.y+=.28f*fire+.16f*lockIn;
-            Feel(ice+fire+shell,B(3.53f,3.61f,3.94f,4.33f),shakeOff,lockIn);break;
+            spine=V(-24*lockIn-7*shell+14*shakeOff-14*crunch,23*(ice-fire),
+                    15*ice-17*fire+5*relax+9*shudder+6*flick);
+            head=V(15*lockIn-9*shell+11*leap,48*(fire-ice)-12*shell,6*rigid-12*shudder);
+            l.palm=V(-.74f+.25f*ice,.37f+.54f*ice+.43f*fire+.22f*lockIn+.46f*shell+.16f*shudder+.27f*flick,-.37f);
+            r.palm=V(.74f-.24f*fire,.47f+.49f*fire+.17f*lockIn-.24f*shell-.15f*shudder-.27f*flick,-.38f);
+            l.foot.y+=.31f*skid+.28f*leap+bend+.14f*hop;
+            r.foot.y+=.22f*ice+.33f*recoil+bend+.23f*hop;
+            fluff=19*leap-24*brake+14*shudder;
+            Feel(ice+fire+shell,B(3.53f,3.61f,3.94f,4.33f)+crunch,shakeOff,lockIn);break;
         }
         case 60:{
             if(giantRig){

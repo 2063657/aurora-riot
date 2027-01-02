@@ -8,6 +8,9 @@ public sealed partial class Stage {
     // permanently once the action has passed its last safe beat.
     Visitor leadingGift,chatRun;
     int series,relayCount,beatCount,chatPulses,previousGift=-1;
+    const int Giant=10,MaxStamps=3;
+    int stampsBooked;
+    float giantReadyAt,lastStampRequest;
     int pulseEffect;
     float lastChatAt,chatStart,nextPulse,plazaThrough;
     // Both queues keep their original capacities. Compare only their heads:
@@ -20,14 +23,33 @@ public sealed partial class Stage {
     }
     void ClearRelay(){
         leadingGift=chatRun=null;previousGift=-1;
+        stampsBooked=0;
         chatPulses=0;plazaThrough=0;ResetSquareCues();
         santa.stampBeat=1;
     }
     bool BookGift(Visitor v){
         bool plazaShow=plaza.Theme=="plaza";
         int n=plazaShow?Max(1,v.count):1;
+        if(n>96)return false;
+        bool march=plazaShow&&v.effect==Giant;
+        int creditOnly=0;
+        if(march){
+            // Count admitted steps, including those still waiting in the FIFO.
+            // A held button cannot enqueue the next march during recovery.
+            if(previousGift!=Giant || (time>=giantReadyAt&&time-lastStampRequest>=ComboRest))
+                stampsBooked=0;
+            creditOnly=Max(0,n-(MaxStamps-stampsBooked));
+            n-=creditOnly;
+        }
         if(n>96-gifts.Count)return false;
-        if(previousGift!=v.effect)series++;
+        if(march){
+            lastStampRequest=time;
+            for(int i=0;i<creditOnly;i++)hud.Score(v,Active(),time);
+            if(n==0)return true;
+            stampsBooked+=n;
+            giantReadyAt=float.PositiveInfinity;
+        }
+        if(previousGift!=v.effect||march&&stampsBooked==n)series++;
         chatRun=null;previousGift=v.effect;
         v.series=series;
         if(Reserved||plazaShow&&(visitors.Count>0||time<plazaThrough))hud.Waiting(v,time,gifts.Count+(plazaShow?visitors.Count:0));
@@ -38,11 +60,12 @@ public sealed partial class Stage {
     }
     // Start and end on matching phases, before the final fall, ejection or
     // recovery. The brief pickup, soundtrack and scenery all use the same clock.
+    internal const float FloatHandoff=3.94f;
     static (float cut,float pickup) Window(int id){
         switch(id){
-        case 0:return (4.36f,1.15f); // the next gravity change
+        case 0:return (FloatHandoff,1.15f); // upright between inversions, before any parcel drops
         case 1:return (4.27f,1.77f); // another pass in the funnel
-        case 2:return (3.94f,.37f);
+        case 2:return (PlazaArc.Heel,.2f);
         case 4:return (4.02f,.48f);
         case 5:return (3.24f,1.46f);
         case 6:return (3.93f,.15f);
@@ -59,6 +82,14 @@ public sealed partial class Stage {
     void BeginRelay(Visitor v){
         leadingGift=v;relayCount=beatCount=1;
         santa.stampBeat=1;chatPulses=0;
+        if(v.effect==Giant)TrackMarch(v,duration[Giant]);
+    }
+    void TrackMarch(Visitor v,float remaining){
+        // Start the cooldown when the last accepted stomp has played
+        // through the exit. A later, unrelated series has its own budget.
+        if(v.series!=series||previousGift!=Giant)return;
+        if(gifts.Count>0&&gifts.Peek().series==v.series)return;
+        giantReadyAt=time+remaining+(stampsBooked==MaxStamps?ComboRest:0);
     }
     void CheckRelay(){
         if(leadingGift==null||plaza.Theme!="plaza")return;
@@ -67,7 +98,7 @@ public sealed partial class Stage {
         float age=duration[id]-life[id];
         if(age<cut)return;
         var old=leadingGift;leadingGift=null;
-        if(life[id]<=0||gifts.Count==0||cut<=pickup||id==10&&beatCount>=3)return;
+        if(life[id]<=0||gifts.Count==0||cut<=pickup||id==Giant&&beatCount>=MaxStamps)return;
         Visitor next=gifts.Peek();
         if(next.effect!=id||old.series!=next.series)return;
         leadingGift=gifts.Dequeue();hud.Dismiss(next);
@@ -81,6 +112,7 @@ public sealed partial class Stage {
         hud.Score(next,Max(0,Active()-1),time);
         float extra=cut-pickup;
         life[id]+=extra;protectUntil=time+life[id];next.relayDuration=life[id];
+        if(id==Giant)TrackMarch(next,life[id]);
         santa.JoinGift(id,extra);
         plaza.JoinGift(id,extra,pickup,beatCount,same);
         if(id>=7){
@@ -93,7 +125,9 @@ public sealed partial class Stage {
         if(id==4){velocity=5.5f;tiltV+=117;dropPower=0;}
         if(id==1){velocity=1.65f;tiltV+=135;dropPower=1.47f;}
         if(id==2){
-            stings.Clear();stings.Add((time+4.76f-pickup,"Ride",.5f,0,true));
+            stings.Clear();
+            stings.Add((time+.35f-pickup,"NotAgain",.56f,0,true));
+            stings.Add((time+4.76f-pickup,"Ride",.5f,0,true));
         }
         if(id!=10){
             bool cold=id==5||id==1||id==8||id==9;
@@ -234,12 +268,12 @@ sealed partial class Nicholas {
 }
 
 sealed partial class Plaza {
-    float snowStart,snowStop,snowClock,snowSlip,snowLast;
+    float snowStart,snowStop,snowClock,snowSlip,snowLast,snowTarget;
     public void SnowSeries(float now,bool overlap,float end,int level){
         if(!overlap||now>=snowStop){
-            snowStart=taps[1]=snowLast=now;snowClock=snowSlip=0;
+            snowStart=taps[1]=snowLast=now;snowClock=snowSlip=snowBoost=0;
         }
-        snowBoost=(level-1)*.25f;snowStop=end;
+        snowTarget=(level-1)*.25f;snowStop=end;
     }
     int stampLevel;
     bool giantAlternate,passingBaton;
@@ -260,7 +294,7 @@ sealed partial class Plaza {
         }else if(id<7)startFx[id-4]+=extra;
         else {began+=extra;previous=start-.001f;}
         if(id!=10)return;
-        stampLevel=Min(beat-1,4);
+        stampLevel=beat-1;
         passingBaton=!same;
         if(same)return;
         if(leaving==null){

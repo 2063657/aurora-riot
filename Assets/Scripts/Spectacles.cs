@@ -121,8 +121,7 @@ sealed partial class Plaza {
         shadow.localScale*=1-StepAt(f,.02f,.28f);
     }
     void SpectacleMask(){
-        if((spectacle==8&&time-began>1.77f&&time-began<4.69f)||
-           (spectacle==9&&time-began>1.46f&&time-began<4.35f))
+        if(spectacle==8&&time-began>1.77f&&time-began<4.69f)
             cam.cullingMask=(1<<8)|(1<<9);
     }
     public bool Cinematic=>spectacle>=7&&time-began>.05f&&time-began<Stage.EffectTime(spectacle)-.16f;
@@ -288,11 +287,12 @@ sealed partial class Plaza {
             break;
         }
         case 9:{
-            cool=B(.09f,.92f,4.29f,5.39f);warm=B(.51f,1.54f,4.46f,5.51f);
+            var duel=new ThermalDuel(t);
+            cool=B(.09f,.66f,4.29f,5.39f);warm=B(.91f,1.66f,4.12f,4.99f);
             float h=NoelHeight(10);
             wall.SetPositionAndRotation(NoelScreen(.5f,.5f,10),cam.transform.rotation);
             wall.localScale=P(h*cam.aspect,h,1);
-            fronts.SetColor("_Tint",new Color(warm,0,cool,1));
+            fronts.SetColor("_Tint",new Color(.76f*warm,0,cool,1));
             float shatter=E(3.56f,4.57f);
             for(int i=0;i<iceSpears.Length;i++){
                 float f=SeedFx(i),reach=B(.16f+.29f*f,.69f+.41f*f,4.04f,4.91f);
@@ -303,38 +303,68 @@ sealed partial class Plaza {
             }
             for(int i=0;i<36;i++){
                 var basePt=NoelScreen(.59f+.49f*SeedFx(i+66),.01f+1.21f*SeedFx(i+157),7.67f);
-                Flame(basePt,P(-.21f*Sin(i),1.53f+1.51f*SeedFx(i),0),1.14f+.68f*SeedFx(i+93),warm*.58f,i);
+                Flame(basePt,P(-.21f*Sin(i),1.53f+1.51f*SeedFx(i),0),1.14f+.68f*SeedFx(i+93),warm*.31f,i);
                 float u=Repeat(t*(.65f+.59f*SeedFx(i+81))+SeedFx(i+73),1);
                 var p=NoelScreen(.88f-.39f*u,SeedFx(11+i)-.19f*u,5.41f);
                 sparks.Dot(p,.037f,Tint(Amber,warm*Sin(PI*u)));
-                if(i<21){
-                    var seam=santa.center+P(.098f*Sin(i+6*t),1.67f*u-.13f,-.25f-.136f*Sin(i));
-                    Puff(seam,.31f+.36f*u,.31f*warm*Sin(PI*u),i,0,1.48f);
+                if(i<21&&Abs(duel.front)<.98f){
+                    var seam=P(duel.front+.082f*Sin(i+6*t),santa.center.y+1.67f*u-.42f,santa.center.z-.46f);
+                    Puff(seam,.21f+.32f*u,.26f*warm*Sin(PI*u),i,0,1.48f);
                 }
             }
-            float kindle=B(1.17f,1.81f,4.18f,4.75f);
-            for(int j=0;j<14;j++){
-                var p=j<4?santa.Right:j<8?santa.BootR:santa.center+P(.24f,.5f*Sin(j),-.31f);
-                p+=P(.073f*Cos(j),.079f*Sin(j),-.11f);
-                Flame(p,P(.11f*Sin(j+5*t),.26f+.39f*SeedFx(j),0),.34f,kindle*.86f,91+j);
+            // The burners follow the moving joints, including during the
+            // spin when the right glove passes through the cold front.
+            float kindle=B(1.22f,1.65f,4.28f,4.62f);
+            for(int s=-1;s<=1;s+=2){
+                var glove=s<0?santa.Left:santa.Right;
+                var boot=s<0?santa.BootL:santa.BootR;
+                for(int j=0;j<17;j++){
+                    int id=j+17*(s+1)/2;
+                    var p=j<3?glove:j<6?boot:j<8?santa.HatTop+P(s*.11f,-.21f,.14f):
+                          j<10?santa.Face+P(s*.26f,-.1f,.22f):
+                          Vector3.Lerp(santa.center,santa.Face,(j-10)*.12f)+P(s*.31f,.008f,-.16f);
+                    p+=P(.081f*Cos(5*j+s),.083f*Sin(j),-.15f);
+                    float heated=StepAt(p.x-duel.front,.018f,.16f);
+                    float flare=kindle*heated;
+                    if(flare>.01f){
+                        float length=.38f+.37f*SeedFx(id);
+                        float width=j>=6&&j<10?.32f:.42f;
+                        Flame(p,P(.12f*s+.064f*Sin(id+5*t),length,0),width*heated,flare*.86f,91+id);
+                        float a=Repeat(1.9f*t+SeedFx(id+86),1);
+                        sparks.Dot(p+P(.24f*s,.93f,0)*a,.041f,Tint(Amber,flare*(1-a)));
+                    }
+                    float cold=(1-heated)*duel.strength*(1-duel.drain);
+                    if(cold>.01f){
+                        float flash=cold*Pow(Max(0,Cos(8*t+2.4f*id)),16);
+                        stars.Dot(p,.21f,Tint(Ice,flash),t+id);
+                    }
+                }
             }
-            float melt=B(4.32f,5.16f,5.60f,6.40f);
-            float chill=E(5.57f,6.35f),reform=B(5.54f,5.73f,6.31f,6.51f);
+            if(previous<1.46f&&t>=1.46f)Burst(santa.center,Ice,43,2.07f);
+            float melt=duel.Liquid,chill=duel.freeze;
+            float reform=B(5.56f,5.69f,6.34f,6.48f);
             thawPool.gameObject.SetActive(melt>.01f);
-            thawPool.localPosition=P(.54f,.038f,-.185f);
-            thawPool.localScale=P(.54f*Sqrt(melt),melt,.53f*Sqrt(melt));
-            thawSurface.SetColor("_Tint",Color.Lerp(new Color(1,.29f,.051f),new Color(.36f,.78f,1),chill));
+            float breadth=Sqrt(melt);
+            thawPool.localPosition=P(.27f+.204f*breadth,.023f,-.30f);
+            thawPool.localScale=P(.52f*breadth,melt,.58f*breadth);
+            thawSurface.SetColor("_Tint",Color.Lerp(new Color(.975f,.208f,.032f),new Color(.36f,.78f,1),E(5.45f,5.95f)));
             if(melt>0)for(int i=0;i<46;i++){
                 float f=SeedFx(i+7),u=Repeat(t*(1.46f+.28f*f)+SeedFx(i+131),1);
-                float surface=(.23f+.66f*f)*melt;
-                var d=P(.055f+surface,.041f+(1-melt)*(.44f+1.43f*f)*(1-u*u),-.23f-.47f*SeedFx(i+55));
-                var shade=Color.Lerp(Amber,Ice,chill);
-                lines.Line(d,d+P(0,.12f*u*(1-melt),0),.021f,Tint(shade,melt*Sin(PI*u)));
-                haze.Dot(P(d.x,.046f,d.z),.233f,Tint(shade,.21f*melt));
+                float x=.079f+.706f*f,z=-.26f-.31f*SeedFx(i+55);
+                var source=P(x,.082f,z);
+                var shade=Color.Lerp(Amber,Ice,E(5.45f,5.95f));
+                if(chill<=0){
+                    float runoff=(.6f+1.39f*(1-f))*(1-melt);
+                    var d=source+P(-.06f*(1-u),runoff*(1-u*u),0);
+                    lines.Line(d,d+P(0,.16f*u*runoff,0),.024f,Tint(Amber,Sin(PI*melt)*Sin(PI*u)));
+                }
+                haze.Dot(source,.214f,Tint(shade,.18f*melt));
                 if(reform>0){
-                    var seam=P(.75f*f,2.32f*chill+.083f*Sin(i),d.z+.11f);
-                    sparks.Dot(seam,.058f,Tint(Color.white,reform));
-                    haze.Dot(seam,.25f,Tint(Ice,.16f*reform));
+                    var crest=P(.044f+f*(.67f-.42f*StepAt(chill,.47f,.85f)),2.38f*chill+.076f*Sin(i),z);
+                    var bead=Vector3.Lerp(source,crest,u);
+                    sparks.Dot(bead,.053f,Tint(Ice,reform*Sin(PI*u)));
+                    if(i%3==0)stars.Dot(crest,.19f,Tint(Color.white,reform*(1-u)),2*t+i);
+                    haze.Dot(crest,.22f,Tint(Ice,.12f*reform));
                 }
             }
             if(t>=6.51f&&previous<6.51f){

@@ -257,8 +257,7 @@ sealed partial class Plaza {
             float g=plaza.gravityPhase,c=plaza.cyclonePhase;
             float delay=young?.045f:bird?0:.079f;
             float zero=GateAt(g,.104f+delay,.353f+delay,.685f+delay,.837f+delay);
-            float fieldTime=g*Stage.EffectTime(0)-delay;
-            if(plaza.Theme=="plaza")zero=PlazaArc.Rise(fieldTime);
+            float drift=plaza.gravityCycle;
             float air=GateAt(c,.14f+delay,.362f+delay,.676f+delay,.821f+delay);
             float brace=GateAt(c,.044f,.161f,.174f+delay,.294f+delay);
             float land=Max(GateAt(g,.836f+delay,.864f+delay,.866f+delay,.91f+delay),
@@ -269,25 +268,18 @@ sealed partial class Plaza {
             // Stay on opposite arcs. The near half passes below Santa's face,
             // then climbs back up the far wall of the snow funnel.
             point.x+=brace*(bird?.295f:-.215f);
-            if(plaza.Theme=="plaza"&&g>0){
-                float wall=PlazaArc.Side(fieldTime);
-                float limit=PlazaArc.Tangent*(6+point.z)*plaza.cam.aspect;
-                point.x=Lerp(point.x,Sign(wall)*(limit-(bird?.29f:.43f)),Abs(wall));
-                point.y+=zero*(young?3.54f:bird?3.16f:2.48f)+.115f*land;
-            }else{
-                point.x=Lerp(point.x,side*hemi*(1.19f+.096f*Sin(11*g+side)),zero);
-                point.y+=zero*((young?.935f:bird?1.86f:1.70f)+.234f*Sin(14*g+side))+.115f*land;
-                point.z=Lerp(point.z,bird?.98f:1.26f,zero);
-            }
+            point.x=Lerp(point.x,side*hemi*(1.19f+.096f*Sin(11*drift+side)),zero);
+            point.y+=zero*((young?.935f:bird?1.86f:1.70f)+.234f*Sin(14*drift+side))+.115f*land;
+            point.z=Lerp(point.z,bird?.98f:1.26f,zero);
             float depth=side*Sin(swirl);
             float radius=hemi*(bird?1.118f:.988f);
             var orbit=new Vector3(side*radius*Cos(swirl),
                 (bird?1.39f:1.06f)+.71f*depth+.14f*Sin(3*swirl),.51f+1.78f*depth);
             point=Vector3.Lerp(point,orbit,air);
-            float pitch=zero*(bird?(-105+24*Sin(15*g)):19*Sin(13*g)) +air*29*Sin(swirl);
+            float pitch=zero*(bird?(-105+24*Sin(15*drift)):19*Sin(13*drift)) +air*29*Sin(swirl);
             float spin=StepAt(c,.154f+delay,.815f+delay)*360*side;
-            float sway=zero*(bird?27*Sin(16*g):37*Cos(16*g)) +air*side*(39+27*Sin(swirl))+brace*17;
-            float headOn=side*(28+13*Sin(14*g));
+            float sway=zero*(bird?27*Sin(16*drift):37*Cos(16*drift)) +air*side*(39+27*Sin(swirl))+brace*17;
+            float headOn=side*(28+13*Sin(14*drift));
             // A forced turn must not reverse in midair as the path changes direction.
             float bend=DeltaAngle(yaw,headOn);
             if(zero>.001f){
@@ -524,12 +516,6 @@ sealed partial class Plaza {
         topHat.localRotation=Quaternion.Euler(floating*23,0,spin*64*Sin(arc)+360*StepAt(cyclonePhase,.15f,.84f)+12*gust);
         topHat.localPosition=brim-topHat.localRotation*brim+new Vector3(
             spin*(1.02f-.88f*Cos(arc))+.21f*gust,spin*(1.78f+.61f*Cos(arc))+floating*.72f+.12f*gust,spin*Sin(arc));
-        if(Theme=="plaza"&&gravityPhase>0){
-            float age=gravityPhase*Stage.EffectTime(0)-.06f;
-            float side=PlazaArc.Side(age),limit=PlazaArc.Tangent*(6+anchor.z)*cam.aspect-.4f;
-            topHat.localPosition=brim-topHat.localRotation*brim+snowman.InverseTransformVector(
-                new Vector3((Sign(side)*limit-anchor.x)*Abs(side),3.46f*PlazaArc.Rise(age),0));
-        }
         snowShade.position=anchor+Vector3.up*.005f;
         float cycle=t*1.92f;
         float wave=Max(party,Pow(Max(0,Sin(cycle*.37f)),6));

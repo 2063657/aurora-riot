@@ -8,6 +8,7 @@ sealed partial class Nicholas {
     public Vector3 HatTop=>joints["Head"].position+FaceRot*new Vector3(.055f,.525f,.087f);
     public Vector3 GripCentre=>Vector3.Lerp(Left+Right,joints["Middle1L"].position+joints["Middle1R"].position,.62f)*.5f;
     public bool AtGlass {get;private set;}
+    public bool hurlParcels;
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     static float Ease(float t,float a,float b)=>SmoothStep(0,1,InverseLerp(a,b,t));
     static float Arc(float t,float a,float b){
@@ -81,7 +82,7 @@ sealed partial class Nicholas {
         float duration=group?Applause.Gala:eventPose?Stage.EffectTime(stunt-50):drifting?10.5f:stunt==2?5.85f:stunt==4?6.05f:stunt==5?6.15f:
             stunt==6?5.7f:stunt==8?WinterAct.Get(2).length:WinterAct.Get(stunt>=30?stunt:stunt==7?1:stunt-3).span;
         float t=group?PartyTime(age):drifting?sinceEvent:age;
-        if(plazaBounceId>=0)t=plazaBounceTime;
+        if(plazaBounceTime>=0)t=plazaBounceTime;
         if(t<0||t>=duration)return;
         float B(float a,float b,float c,float d)=>Beat(t,a,b,c,d);
         float E(float a,float b)=>Ease(t,a,b);
@@ -121,7 +122,7 @@ sealed partial class Nicholas {
             left.palm=Vector3.Lerp(left.palm,V(-.69f,-.19f+.51f*roll+.24f*pedal,.24f*roll),seat);
             right.palm=Vector3.Lerp(right.palm,V(.66f,-.17f+.45f*roll-.26f*pedal,.31f*roll),seat);
         }
-        if(plazaBounceId>=0)PlazaBouncePose(t,ref w,ref origin,ref turn,ref back,ref neck,ref hips,ref left,ref right,ref fluff,ref drag,ref focus,ref focusWeight);
+        if(plazaBounceTime>=0)PlazaBouncePose(t,ref w,ref origin,ref turn,ref back,ref neck,ref hips,ref left,ref right,ref fluff,ref drag,ref focus,ref focusWeight);
         else switch(stunt){
         case -1:{
             // Weightlessness: reaching for purchase, inversion, then a failed
@@ -723,6 +724,43 @@ sealed partial class Nicholas {
             right.palm=Vector3.Lerp(right.palm,V(.39f-.55f*pedal,.12f+.54f*pedal-.23f*kick,-.59f),seat);
             left.foot.y+=.35f*pedal+.29f*kick;right.foot.y+=.47f*pedal-.32f*kick;
             left.foot.x+=.23f*pedal;right.foot.x+=.16f*pedal;
+            if(hurlParcels&&t>=PileBeat.Gather){
+                // A muffled attempt failed. Plant the boots and pull both
+                // elbows in, then uncoil and fling both hands over the head.
+                float brace=E(PileBeat.Gather,PileBeat.Drive);
+                float drive=E(PileBeat.Drive,2.615f);
+                float launch=A(2.575f,PileBeat.Plant);
+                float braceHands=brace*(1-E(2.415f,2.54f));
+                float scoop=B(PileBeat.Drive,2.55f,2.575f,2.74f);
+                float fling=B(2.52f,2.72f,2.82f,3.045f);
+                float plant=A(PileBeat.Plant,3.3f);
+                float recoil=B(3.06f,3.16f,3.29f,3.57f);
+                float check=B(3.21f,3.36f,3.49f,3.69f);
+                float wide=.26f*launch+.08f*recoil;
+                origin=Vector3.Lerp(origin,V(-.11f*(1-drive),.506f+.32f*drive+.296f*launch-.166f*plant,
+                                            .112f-.113f*drive),brace);
+                back=Vector3.Lerp(back,V(-42+47*drive+17*launch-39*plant-12*check,
+                                         8*(1-drive)-17*check,23*(1-drive)-8*launch+7*plant),brace);
+                neck=Vector3.Lerp(neck,V(11-15*drive+17*launch-16*plant,-32*check,9*check),brace);
+                left.palm=Vector3.Lerp(left.palm,V(-.59f,.26f,-.32f),brace);
+                right.palm=Vector3.Lerp(right.palm,V(.59f,.26f,-.32f),brace);
+                for(int side=-1;side<=1;side+=2){
+                    var arm=side<0?left:right;
+                    arm.foot=Vector3.Lerp(arm.foot,V(side*(.313f+wide),-.341f-.32f*drive+.13f*launch+.166f*plant,
+                                                    .014f-.24f*launch),brace);
+                    arm.toe.x=Lerp(arm.toe.x,19*launch,brace);
+                    arm.palm=Vector3.Lerp(arm.palm,V(side*.267f,.295f,-.48f),braceHands);
+                    arm.palm=Vector3.Lerp(arm.palm,V(side*.475f,1.214f,-.28f),scoop);
+                    arm.palm=Vector3.Lerp(arm.palm,V(side*1.027f,.82f,-.071f),fling);
+                    arm.palm=Vector3.Lerp(arm.palm,V(side*.794f,.147f+side*.18f,-.357f),recoil);
+                    if(side<0)left=arm;else right=arm;
+                }
+                right.palm=Vector3.Lerp(right.palm,V(.236f,.86f,-.446f),check);
+                fluff=24*launch-17*plant;
+                Feel(scoop+fling,braceHands+plant,.54f*check,.64f*recoil);
+                comicFace[2]=.41f*check;
+                break;
+            }
             left.palm=Vector3.Lerp(left.palm,V(-.63f,-.19f,-.39f),lunge);
             right.palm=Vector3.Lerp(right.palm,V(.58f,-.18f,-.39f),lunge);
             Flounder(B(2.94f,3.22f,3.26f,3.46f),wobble,.27f);

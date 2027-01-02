@@ -79,21 +79,20 @@ Shader "North/VelvetLight" {
     }
     v.vertex=mul(unity_WorldToObject,float4(o.w,1));
  }
- if(_Spectacle.z>.0001){
+ if(_Spectacle.z>.0001 && _Spectacle.w<=0.){
     float x=o.w.x-_Spectacle.y;
-    float film=sin(x*31.+o.w.z*24.+_Now*4.)*.5+.5;
-    // Preserve the complete ice silhouette. Only the hot side flows
-    // into the pool, and the solidification front rises from the boots.
-    float side=smoothstep(-.009,.022,x);
-    float amount=saturate(_Spectacle.z*(1.0+.23*(film-.5)*(1.-_Spectacle.z)))*side;
-    float height=max(0.,o.w.y-.028);
-    float level=2.47*(1.-amount);
-    float settled=smoothstep(.0,.08,height-level);
-    float liquid=min(height,level)+.012*film*settled;
-    o.w.y=.028+liquid;
-    o.w.x+=amount*(.053+.10*settled+.042*film+.063*height);
-    o.w.z+=amount*(.67*o.w.z-.076*height);
-    o.n=normalize(lerp(o.n,float3(0,1,0),settled*amount*.86));
+    // Collapse narrow, irregular rivulets, never a horizontal guillotine.
+    // During re-freezing reveal the posed mesh in the fragment stage;
+    // stretching isolated vertices back up would create long spikes.
+    float stripe=.7*sin(x*12.+o.w.z*3.)+.3*sin(x*19.-o.w.z*5.);
+    float h=max(0.,o.w.y-.047);
+    float drain=_Spectacle.z;
+    float run=drain+drain*(1.-drain)*(.27*stripe+.41*(h-.91)+.07*sin(_Now*5.));
+    float amount=smoothstep(.0001,.009,x)*saturate(run);
+    float3 pool=float3(.044+.98*x+.049*h+.023*stripe,.047+.011*stripe,
+                       o.w.z*1.14-.073*h-.04);
+    o.w=lerp(o.w,pool,amount);
+    o.n=normalize(lerp(o.n,float3(0,1,0),.86*amount));
     v.vertex=mul(unity_WorldToObject,float4(o.w,1));
  }
  o.pos=UnityObjectToClipPos(v.vertex);
@@ -101,6 +100,11 @@ Shader "North/VelvetLight" {
  }
  // Local to the avatar material. Sample in UV space so the dirt sticks to the cloth when it moves.
  #include "Ambient.cginc"
+ // Let the advancing ice reach the shoulder before it forms the glove.
+ float iceFront(float3 p){
+    float arm=smoothstep(.32,.76,p.x)*smoothstep(.57,.86,p.y);
+    return 2.38*_Spectacle.w+.035*sin(14.*p.x+6.*p.z)-.68*arm;
+ }
  half4 finishSuit(float3 lit,V i,float3 n,float3 v) {
     if(_Fabric>.5 && _Costume.z>.003){
         float3 h=mul((float3x3)_HeadFrame,i.w-_BrowXYZ.xyz);
@@ -150,19 +154,20 @@ Shader "North/VelvetLight" {
     lit+=_SpillLight.y*float3(.08,.28,.46)*bounceLight;
     if(_Fabric>.5 && _Spectacle.x>0){
         float seam=smoothstep(-.014,.014,i.w.x-_Spectacle.y);
-        float refrozen=smoothstep(0.,.14,_Spectacle.w)*(1.-smoothstep(-.1,.13,i.w.y-2.47*_Spectacle.w));
+        float refrozen=smoothstep(0.,.11,_Spectacle.w);
+        float liquid=_Spectacle.z*(1.-_Spectacle.w);
         float crystal=frac(sin(dot(floor(i.uv*700.),float2(24.5,79.2)))*8453.);
         float frost=pow(1.-abs(dot(n,v)),2.);
         float3 ice=lit*.31+float3(.19,.54,.82)*(.69+frost+.21*crystal+.19*n.y);
         float2 st=i.w.xy+float2(.21,-.32)*i.w.z;
         float2 veins=abs(frac(float2(st.x*4.9+st.y*3.2,st.y*6.-st.x*1.9)+sin(st.yx*13.)*.24+sin(st.xy*39.)*.071)-.5);
         ice+=float3(.55,.81,.93)*pow(1.-min(veins.x,veins.y),67.)*.46;
-        float3 ash=lit*.51+float3(.117,.049,.027)*crystal+float3(.94,.22,.04)*frost;
-        ash+=float3(.72,.18,.017)*saturate(.43+.27*sin(i.w.y*18.-_Now*9.)+.38*n.x);
+        float3 ash=lit*float3(.7,.39,.29)+float3(.117,.049,.027)*crystal+float3(.94,.22,.04)*frost;
+        ash+=float3(.81,.21,.017)*saturate(.51+.27*sin(i.w.y*18.-_Now*9.)+.38*n.x);
         float drip=sin(st.x*55.+.7*sin(st.y*8.+_Now*6.));
-        ash+=float3(.72,.36,.047)*_Spectacle.z*smoothstep(.73,.99,drip);
-        ice+=float3(.28,.34,.49)*_Spectacle.z*frost;
-        float frostEdge=1.-smoothstep(.0,.092,abs(i.w.y-2.47*_Spectacle.w));
+        ash+=float3(.72,.36,.047)*liquid*smoothstep(.73,.99,drip);
+        ice+=float3(.28,.34,.49)*liquid*frost;
+        float frostEdge=1.-smoothstep(.0,.115,abs(i.w.y-iceFront(i.w)));
         ice+=float3(.51,.89,1.)*frostEdge*seam*refrozen;
         lit=lerp(lit,lerp(ice,ash,seam*(1.-refrozen)),_Spectacle.x);
     }
@@ -209,12 +214,12 @@ Shader "North/VelvetLight" {
     if(i.uv.x>=8. || (i.rest.y>1.27 && abs(i.rest.x)>.51))
         clip(.5-(i.rest.x<0?_ArmorFit.z:_ArmorFit.w));
  }
- // Triangles crossing the freeze line must not stretch down to the pool.
- if(_Spectacle.z>.0001 && i.w.x>_Spectacle.y+.003){
-    float d=i.w.x-_Spectacle.y;
-    float ceiling=.068+2.47*(1.-_Spectacle.z);
-    float drop=(.032*sin(47*d+18*i.w.z+_Now*4.)+.022*cos(16*d))*sin(3.14159*_Spectacle.z);
-    clip(ceiling+drop-i.w.y);
+ // Discard stretched triangles bridging the vertical seam only above
+ // the highest flowing strand, and later above the moving ice front.
+ if(_Spectacle.z>0 && _Spectacle.w<1. && i.w.x>_Spectacle.y+.003){
+    float top=_Spectacle.w>0 ? iceFront(i.w)+.05
+                              : 2.38*(1.-_Spectacle.z)+.08;
+    clip(top-i.w.y);
  }
  if(_Fabric>.5&&_BellPlane.y>.1)clip(-dot(_BellPlane,float4(i.w,1)));
  if(_Fabric>.5&&_Costume.z>.001){
